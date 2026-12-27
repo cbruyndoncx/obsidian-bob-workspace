@@ -1,3 +1,5 @@
+import { queueEnabled, queueScript, setQueueEnabled } from './work-queue';
+import { renderQueueSettings } from './work-queue-ui';
 import { CERT_WARN_DAYS, REG_WARN_DAYS } from './partner-automation';
 import { setWorkspaceConfig } from './workspace-config';
 import { entityBasePath, entityBaseViewName, generateMissingBases } from './bases-config';
@@ -1980,6 +1982,31 @@ export class BobSettingTab extends obsidian.PluginSettingTab {
         .setPlaceholder('daily')
         .setValue(this.plugin.settings.dailyNoteFolder)
         .onChange((v) => { this.plugin.settings.dailyNoteFolder = v; this._queueSave(); }));
+
+    const agents = pPlanner.createDiv({ cls: 'setting-item-group' });
+    agents.createEl('h3', { text: 'Agent coordination' });
+    new obsidian.Setting(agents).setName('Show Work Queue on Home')
+      .addToggle(toggle => toggle.setValue(this.plugin.settings.showQueueSummary !== false).onChange(async value => {
+        this.plugin.settings.showQueueSummary = value;
+        await this.plugin.saveSettings();
+        this.plugin.refreshOpenViews();
+      }));
+    if (obsidian.Platform.isDesktopApp) {
+      const enabled = queueEnabled(this.app);
+      let script = queueScript(this.app);
+      new obsidian.Setting(agents).setName('TaskNotes helper location')
+        .setDesc('Path inside this vault. Turn off local access before changing it.')
+        .addText(field => field.setValue(script).setDisabled(enabled).onChange(value => { script = value.trim(); }));
+      new obsidian.Setting(agents).setName('Allow local queue access on this device')
+        .setDesc('Runs Python from this vault on your computer. Enable only if you trust the helper, its dependencies and everyone who can change them. The scheduler runs separately.')
+        .addToggle(toggle => toggle.setValue(enabled).onChange(value => {
+          try { setQueueEnabled(this.app, value, script); }
+          catch (error) { new obsidian.Notice(String(error)); }
+          this.display();
+          this.plugin.refreshOpenViews();
+        }));
+    } else agents.createEl('p', { text: 'Mobile shows cached assignments. Use desktop for approvals and settings.' });
+    if (queueEnabled(this.app)) void renderQueueSettings(agents.createDiv(), this.app);
 
     /* ── Task mode ── */
     const taskModeEl = new obsidian.Setting(plannerPanel)

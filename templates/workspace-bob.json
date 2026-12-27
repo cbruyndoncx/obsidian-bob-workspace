@@ -58,6 +58,13 @@
             "desc": "TaskNotes as full markdown task records with status, priority, due date and context."
           },
           {
+            "id": "planner.work-queue",
+            "label": "Work Queue",
+            "icon": "list-checks",
+            "module": "planner",
+            "desc": "Approve assignments, follow independent reviews and resolve holds."
+          },
+          {
             "id": "planner.projects",
             "label": "Projects",
             "icon": "folder-kanban",

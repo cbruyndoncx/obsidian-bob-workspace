@@ -7,6 +7,8 @@ Instead of navigating disconnected notes or juggling dozens of fragmented tools,
 Whether starting fresh or organizing an existing vault, BOB Workspace provides starter templates to get you running in minutes. Built-in defaults work out of the box, while the visual **Surface Designer**, schema YAML editor, and Obsidian Bases integration let you reshape every dashboard, list, and navigation element to fit your exact workflow.
 
 Start with the [empty-vault quickstart](docs/empty-vault-quickstart.md) or [existing-vault installation guide](docs/installing-into-existing-vault.md). For extension guidance, see [Extending BOB Workspace Without Code Changes](docs/extending-bob-workspace.md).
+See [Work Queue](docs/work-queue.md) for delegated assignments, approvals, independent reviews and verified handoffs.
+
 
 💬 **Docs, support, and community:** join the **ThirdBrain BOB** Skool community → https://www.skool.com/thirdbrain-tech-3102
 

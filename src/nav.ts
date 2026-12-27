@@ -164,12 +164,27 @@ export function resetWorkspaceRegistries(): void {
   rebuildSurfaceLookups();
 }
 
+// Enrich the runtime copy only. An explicit placement always wins.
+export function includeWorkQueue(groups: NavGroup[]) {
+  if (groups.some(group => group.items?.some(item => item.id === 'planner.work-queue'))) return;
+  for (const anchor of ['planner.worklists', 'planner.tasknotes']) {
+    const group = groups.find(g => g.items?.some(item => item.id === anchor));
+    if (!group) continue;
+    group.items.splice(group.items.findIndex(item => item.id === anchor) + 1, 0, {
+      id: 'planner.work-queue', label: 'Work Queue', icon: 'list-checks', module: 'planner',
+      desc: 'Approve assignments, follow independent reviews and resolve holds.',
+    });
+    return;
+  }
+}
+
 export function applyWorkspaceRegistries(config: WorkspaceConfig = {}): void {
   const navigation = config.navigation || {};
   if (Array.isArray(navigation.groups)) NAV_GROUPS = cloneConfig(navigation.groups);
   if (navigation.secondaryTabs && typeof navigation.secondaryTabs === 'object') {
     SECONDARY_TABS = cloneConfig(navigation.secondaryTabs);
   }
+  includeWorkQueue(NAV_GROUPS);
   normalizeStandaloneNavigationSurfaces(NAV_GROUPS, SECONDARY_TABS, Array.isArray(navigation.groups));
   if (Array.isArray(config.workbookGroups)) WORKBOOK_EXPORT_GROUPS = cloneConfig(config.workbookGroups);
   NAV_GROUPS.flatMap((group) => group.items || []).forEach((surface) => {

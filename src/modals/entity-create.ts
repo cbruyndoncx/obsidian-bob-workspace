@@ -17,16 +17,22 @@ export interface EntityCreateResult {
 }
 
 interface BobEntityCreateModalOptions {
+  delegate?: () => void;
+  delegationAvailable?: Promise<boolean>;
   onSubmit: (result: EntityCreateResult | null) => void;
 }
 
 export class BobEntityCreateModal extends obsidian.Modal {
+  private delegate?: () => void;
+  private delegationAvailable?: Promise<boolean>;
   declare entityKey: string;
   declare def: BobEntityDef;
   declare onSubmit: (result: EntityCreateResult | null) => void;
   declare _submitted: boolean;
   constructor(app: App, entityKey: string, opts: BobEntityCreateModalOptions) {
     super(app);
+    this.delegate = opts.delegate;
+    this.delegationAvailable = opts.delegationAvailable;
     this.entityKey = entityKey;
     this.def = ENTITIES[entityKey];
     this.onSubmit = opts.onSubmit;
@@ -40,6 +46,22 @@ export class BobEntityCreateModal extends obsidian.Modal {
     if (modalEl) modalEl.addClass('bob-create-modal-shell');
 
     contentEl.createEl('h3', { cls: 'bob-create-title', text: `New ${this.def.label}` });
+
+    if (this.entityKey === 'task' && this.delegate) {
+      const label = contentEl.createEl('label', { text: 'Who will do this work? ' });
+      const owner = label.createEl('select');
+      owner.createEl('option', { text: 'Myself' });
+      const ai = owner.createEl('option', { text: 'AI agent' });
+      if (this.delegationAvailable) {
+        ai.disabled = true;
+        void this.delegationAvailable.then(ready => { ai.disabled = !ready; });
+      }
+      owner.onchange = () => {
+        owner.selectedIndex = 0;
+        // Keep any personal fields private and intact underneath the assignment.
+        this.delegate();
+      };
+    }
 
     const form = contentEl.createDiv({ cls: 'bob-create-form' });
     const inputs: CreateFormControl[] = [];

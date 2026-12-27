@@ -77,6 +77,7 @@ export const DEFAULT_SETTINGS: BobSettings = {
   folderPlaybooks: '00-CORE/Playbooks',
   folderSkills: '00-CORE/Agents/skills',
   projectFolders: [],   // extra folders to scan; first non-empty = default for new projects
+  showQueueSummary: true,
   ignoredFolders: [],   // folders excluded from every entity scan (e.g. ['99-TMP']) — speeds up large vaults
   baseFiles: {
     contact: '00-CORE/Bases/People.base',

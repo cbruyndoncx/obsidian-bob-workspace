@@ -49,6 +49,13 @@
             "entityKey": "task",
             "folderKey": "taskNotesFolder",
             "desc": "TaskNotes as full markdown task records."
+          },
+          {
+            "id": "planner.work-queue",
+            "label": "Work Queue",
+            "icon": "list-checks",
+            "module": "planner",
+            "desc": "Approve assignments, follow independent reviews and resolve holds."
           }
         ]
       },

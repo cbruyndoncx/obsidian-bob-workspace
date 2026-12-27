@@ -10,6 +10,8 @@ import { BUILT_SURFACES, ENTITIES, activityDate, activityTitle, dealLostStages, 
 import { compareEntitiesByBaseSort, entityPrimaryValue, entityValue, fmtValue, formatStatValue, formatStructuredValue, listEntities, listEntityFiles, readEntity, wikilinkDisplayText } from '../entity-files';
 import { BobReminderEditModal } from '../modals/capture';
 import { BobPromptModal, confirmModal } from '../modals/common';
+import { delegationReady, queueEnabled } from '../work-queue';
+import { type QueueViewState, renderQueue, renderQueueSummary, newAssignment } from '../work-queue-ui';
 import { BobEntityCreateModal } from '../modals/entity-create';
 import { BobWorkspaceSetupModal } from '../modals/workspace-setup';
 import { loadWorkspaceTemplates } from '../workspace-templates';
@@ -579,6 +581,35 @@ export class BobAppView extends obsidian.ItemView {
   getDisplayText() { return 'BOB Workspace'; }
   getIcon()        { return 'sparkles'; }
 
+  private queueState: QueueViewState = {};
+
+  private queueVisible() {
+    return this._visibleNavGroups().some(group => group.items?.some(item => item.id === 'planner.work-queue'));
+  }
+
+  private canDelegate(file?: obsidian.TFile) {
+    if (!queueEnabled(this.app) || !this.queueVisible()) return false;
+    if (!file) return true;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    return file.parent?.path === entityFolder('task') && fm?.type === 'task'
+      && ['open', 'next'].includes(fm.status) && !fm.execution && !fm.client_id
+      && !fm.blockedBy?.length && !fm.awaiting && !fm.gate_required && !fm.run_command
+      && !fm.lock_until && !fm.recurrence && !fm.tags?.includes?.('scheduled-run')
+      && !fm.tags?.includes?.('coordinated-run');
+  }
+
+  private chooseDelegation() {
+    const view = this;
+    class TaskPicker extends obsidian.FuzzySuggestModal<obsidian.TFile> {
+      getItems() { return listEntityFiles(view.app, 'task').filter(file => view.canDelegate(file)); }
+      getItemText(file: obsidian.TFile) { return view.app.metadataCache.getFileCache(file)?.frontmatter?.title || file.basename; }
+      onChooseItem(file: obsidian.TFile) { newAssignment(view.app, file.basename); }
+    }
+    const picker = new TaskPicker(this.app);
+    picker.setPlaceholder('Choose an open task to link. Its content stays private.');
+    picker.open();
+  }
+
   async setMode(m: string) {
     this.mode = this._migrateModeId(m);
     if (this.mode === 'client-work.overview') {
@@ -606,6 +637,13 @@ export class BobAppView extends obsidian.ItemView {
   async onOpen() {
     this.containerEl.children[1].empty();
     await this.render();
+
+    // Heartbeats can change without a note write. Refresh just the visible
+    // board, leaving unrelated Home widgets and open modals untouched.
+    this.registerInterval(window.setInterval(() => {
+      if (!queueEnabled(this.app) || !this.containerEl.isShown() || this.containerEl.ownerDocument.hidden) return;
+      this.containerEl.querySelector('.bob-wq')?.dispatchEvent(new Event('bob-queue-refresh'));
+    }, 5 * 60 * 1000));
 
     // Vault/metadata events fire in bursts — Obsidian emits `modify` and then
     // `metadataCache.changed` for the same save, and re-parses metadata every
@@ -668,6 +706,7 @@ export class BobAppView extends obsidian.ItemView {
 
   _modeUsesEntityFolder(path: string | null | undefined) {
     if (!path) return false;
+    if (this.mode === 'planner.work-queue' && !this.detailFile) return path.startsWith(entityFolder('task') + '/');
     // Entity surfaces can now show secondary tabs backed by folders outside
     // the old Cadence/* tree, so refresh if the touched path belongs to any
     // configured entity folder.
@@ -887,6 +926,18 @@ export class BobAppView extends obsidian.ItemView {
 
     // planner.today renders its configured dashboard when workspace.json defines
     // one; otherwise it falls through to the route map's today-diary pane.
+    if (this.mode === 'home' && this.plugin.settings.showQueueSummary !== false && this.queueVisible()) {
+      void renderQueueSummary(content.createDiv({ cls: 'bob-wq-summary' }), this.app, filter => {
+        this.queueState = { filter };
+        void this.setMode('planner.work-queue');
+      });
+    }
+    if (this.mode === 'planner.worklists' && this.canDelegate()) {
+      const slot = content.createDiv();
+      void delegationReady(this.app, entityFolder('task')).then(ready => {
+        if (ready && slot.isConnected) slot.createEl('button', { cls: 'bob-btn', text: 'Delegate a task…' }).onclick = () => this.chooseDelegation();
+      });
+    }
     const configuredDashboard = resolveSurfaceConfig(this.mode);
     if (configuredDashboard) {
       await this.renderConfigDashboard(this.mode, content, { config: configuredDashboard });
@@ -895,6 +946,13 @@ export class BobAppView extends obsidian.ItemView {
 
     const route: Record<string, () => void | Promise<void>> = {
       'home': () => this.renderHome(content),
+      'planner.work-queue': () => {
+        if (this.queueVisible()) {
+          void renderQueue(content, this.app, this.queueState.filter, this.queueState);
+          return;
+        }
+        content.createEl('p', { text: 'Work Queue is hidden in this workspace.' });
+      },
       'planner.inbox': () => this.renderInbox(content),
       'planner.today': () => this.renderTodayPane(content),
       'planner.calendar': () => this.renderPlannerPane(content),
@@ -1535,6 +1593,18 @@ export class BobAppView extends obsidian.ItemView {
       if (selectAllCb) { selectAllCb.checked = false; selectAllCb.indeterminate = false; }
       shown.forEach((e) => {
         const tr = tbody.createEl('tr', { cls: 'bob-row' });
+        if (entityKey === 'task') tr.addEventListener('contextmenu', async event => {
+          if (!this.canDelegate(e.file) || (event.target as HTMLElement).closest('input, textarea, select')) return;
+          event.preventDefault();
+          if (!await delegationReady(this.app, entityFolder('task'))) {
+            new obsidian.Notice('Check the TaskNotes folder and queue connection in Planner settings.');
+            return;
+          }
+          const menu = new obsidian.Menu();
+          menu.addItem(item => item.setTitle('Delegate to AI agent…').setIcon('list-checks')
+            .onClick(() => newAssignment(this.app, e.file.basename)));
+          menu.showAtMouseEvent(event);
+        });
         tr.addEventListener('dblclick', () => {
           tr.querySelectorAll('td').forEach((cell: EditableCellEl) => {
             clearTimeout(cell._bobEditTimer);
@@ -5836,6 +5906,12 @@ export class BobAppView extends obsidian.ItemView {
     breadcrumb.createDiv({ cls: 'bob-detail-path', text: file.path });
 
     const headRight = head.createDiv({ cls: 'bob-detail-header-right' });
+    if (entityKey === 'task' && this.canDelegate(file)) {
+      void delegationReady(this.app, entityFolder('task')).then(ready => {
+        if (ready && headRight.isConnected) headRight.createEl('button', { cls: 'bob-btn', text: 'Delegate to AI agent…' })
+          .onclick = () => newAssignment(this.app, file.basename);
+      });
+    }
     const savedBadge: SavedBadgeEl = headRight.createSpan({ cls: 'bob-detail-saved', text: '' });
     const openNote = headRight.createEl('button', { cls: 'bob-btn', text: 'Open as note' });
     openNote.addEventListener('click', () => this.app.workspace.openLinkText(file.path, '', false));
@@ -7498,7 +7574,10 @@ export class BobAppView extends obsidian.ItemView {
 
   async _createEntityFromPrompt(entityKey: string) {
     const def = ENTITIES[entityKey];
+    const offerDelegation = entityKey === 'task' && this.canDelegate();
     new BobEntityCreateModal(this.app, entityKey, {
+      delegate: offerDelegation ? () => newAssignment(this.app) : undefined,
+      delegationAvailable: offerDelegation ? delegationReady(this.app, entityFolder('task')) : undefined,
       onSubmit: async (result) => {
         if (!result) return;
         try {

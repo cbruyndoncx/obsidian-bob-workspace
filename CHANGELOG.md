@@ -4,6 +4,13 @@ All notable changes to BOB Workspace are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions match `manifest.json`
 (no `v` prefix). Min Obsidian version is 1.4.0 unless noted.
 
+## [1.5.0] — Unreleased
+
+### Added
+
+- Native Planner [Work Queue](docs/work-queue.md), Home summary and TaskNote delegation.
+- Optional trusted desktop connection to the existing TaskNotes helper for drafts, approval, reviews, retries and pickup preferences. Mobile uses cached read-only records.
+
 ## [1.4.2] — 2026-10-31
 
 ### Changed

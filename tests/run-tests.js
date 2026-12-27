@@ -32,6 +32,9 @@ require('./display-locale.test');
 require('./entity-open-status.test');
 require('./context-pack.test');
 require('./demo-vault-fixes.test');
+require('./queue-service.test');
+require('./queue-ui.test');
+require('./queue-navigation.test');
 require('./build-freshness.test');
 // Print success only once the event loop drains — i.e. after async IIFE tests
 // have settled — so it can never precede an async failure.

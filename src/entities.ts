@@ -914,6 +914,7 @@ export function entityKeyFromFile(app: App, file: TFile | null): string | null {
 
 export const BUILT_SURFACES: Set<string> = new Set([
   'home',
+  'planner.work-queue',
   'planner.inbox', 'planner.today', 'planner.calendar', 'planner.projects',
   'crm.dashboard', 'crm.pipeline', 'crm.contacts', 'crm.leads', 'crm.campaigns', 'crm.sequences', 'crm.clients', 'crm.companies', 'crm.activities',
   'client-work.overview', 'client-work.meetings', 'client-work.comms', 'client-work.deliverables', 'client-work.feedback', 'client-work.surveys', 'client-work.testimonials', 'client-work.decisions',

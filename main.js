@@ -11976,6 +11976,13 @@ var workspace_bob_default = {
             desc: "TaskNotes as full markdown task records with status, priority, due date and context."
           },
           {
+            id: "planner.work-queue",
+            label: "Work Queue",
+            icon: "list-checks",
+            module: "planner",
+            desc: "Approve assignments, follow independent reviews and resolve holds."
+          },
+          {
             id: "planner.projects",
             label: "Projects",
             icon: "folder-kanban",
@@ -18609,6 +18616,13 @@ var workspace_cadence_default = {
             desc: "TaskNotes as full markdown task records with status, priority, due date and context."
           },
           {
+            id: "planner.work-queue",
+            label: "Work Queue",
+            icon: "list-checks",
+            module: "planner",
+            desc: "Approve assignments, follow independent reviews and resolve holds."
+          },
+          {
             id: "planner.projects",
             label: "Projects",
             icon: "folder-kanban",
@@ -20438,6 +20452,13 @@ var workspace_crm_default = {
             entityKey: "task",
             folderKey: "taskNotesFolder",
             desc: "TaskNotes as full markdown task records."
+          },
+          {
+            id: "planner.work-queue",
+            label: "Work Queue",
+            icon: "list-checks",
+            module: "planner",
+            desc: "Approve assignments, follow independent reviews and resolve holds."
           }
         ]
       },
@@ -22583,16 +22604,16 @@ function cloneConfig(value) {
   return JSON.parse(JSON.stringify(value));
 }
 function normalizePinnedSurfaces(value) {
-  const list = Array.isArray(value) ? value : [];
+  const list3 = Array.isArray(value) ? value : [];
   const seen = /* @__PURE__ */ new Set();
-  return list.filter((surfaceId) => {
+  return list3.filter((surfaceId) => {
     if (!surfaceId || typeof surfaceId !== "string" || seen.has(surfaceId)) return false;
     seen.add(surfaceId);
     return true;
   });
 }
-function reorderPinnedList(list, draggedId, targetId) {
-  const ids = (Array.isArray(list) ? list : []).filter((id, i, arr) => id && arr.indexOf(id) === i);
+function reorderPinnedList(list3, draggedId, targetId) {
+  const ids = (Array.isArray(list3) ? list3 : []).filter((id, i, arr) => id && arr.indexOf(id) === i);
   const from = ids.indexOf(draggedId);
   const to = ids.indexOf(targetId);
   if (from < 0 || to < 0 || from === to) return null;
@@ -22666,12 +22687,28 @@ function resetWorkspaceRegistries() {
   }
   rebuildSurfaceLookups();
 }
+function includeWorkQueue(groups) {
+  if (groups.some((group) => group.items?.some((item) => item.id === "planner.work-queue"))) return;
+  for (const anchor of ["planner.worklists", "planner.tasknotes"]) {
+    const group = groups.find((g) => g.items?.some((item) => item.id === anchor));
+    if (!group) continue;
+    group.items.splice(group.items.findIndex((item) => item.id === anchor) + 1, 0, {
+      id: "planner.work-queue",
+      label: "Work Queue",
+      icon: "list-checks",
+      module: "planner",
+      desc: "Approve assignments, follow independent reviews and resolve holds."
+    });
+    return;
+  }
+}
 function applyWorkspaceRegistries(config = {}) {
   const navigation = config.navigation || {};
   if (Array.isArray(navigation.groups)) NAV_GROUPS = cloneConfig(navigation.groups);
   if (navigation.secondaryTabs && typeof navigation.secondaryTabs === "object") {
     SECONDARY_TABS = cloneConfig(navigation.secondaryTabs);
   }
+  includeWorkQueue(NAV_GROUPS);
   normalizeStandaloneNavigationSurfaces(NAV_GROUPS, SECONDARY_TABS, Array.isArray(navigation.groups));
   if (Array.isArray(config.workbookGroups)) WORKBOOK_EXPORT_GROUPS = cloneConfig(config.workbookGroups);
   NAV_GROUPS.flatMap((group) => group.items || []).forEach((surface) => {
@@ -23289,6 +23326,7 @@ var DEFAULT_SETTINGS = {
   folderSkills: "00-CORE/Agents/skills",
   projectFolders: [],
   // extra folders to scan; first non-empty = default for new projects
+  showQueueSummary: true,
   ignoredFolders: [],
   // folders excluded from every entity scan (e.g. ['99-TMP']) — speeds up large vaults
   baseFiles: {
@@ -23641,11 +23679,11 @@ function validateWorkspaceConfig(config) {
   }
   for (const [surfaceId, actions] of Object.entries(navigation?.actions || {})) {
     if (!Array.isArray(actions)) throw new Error(`actions "${surfaceId}" must be an array`);
-    for (const action of actions) {
-      if (!action || typeof action !== "object" || Array.isArray(action)) {
+    for (const action2 of actions) {
+      if (!action2 || typeof action2 !== "object" || Array.isArray(action2)) {
         throw new Error(`actions "${surfaceId}" has an invalid action`);
       }
-      if (!action.entityKey && !action.action && !action.route) {
+      if (!action2.entityKey && !action2.action && !action2.route) {
         throw new Error(`actions "${surfaceId}" needs entityKey, action or route`);
       }
     }
@@ -24036,6 +24074,7 @@ var WORKSPACE_OWNED_SETTING_KEYS = [
   "folderPlaybooks",
   "folderSkills",
   "projectFolders",
+  "showQueueSummary",
   "ignoredFolders",
   "dailyNoteFolder",
   "journalHeading",
@@ -24312,8 +24351,8 @@ function fieldsFromSchema(schema, existingFields = []) {
 async function applySchemas(app, settings = {}) {
   const folder = (settings.schemasFolder || SCHEMA_FOLDER_DEFAULT).replace(/\/$/, "");
   if (!await app.vault.adapter.exists(folder)) return;
-  const list = await app.vault.adapter.list(folder);
-  const yamlFiles = (list.files || []).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
+  const list3 = await app.vault.adapter.list(folder);
+  const yamlFiles = (list3.files || []).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"));
   const contextPack = await loadContextPack(app);
   for (const filePath of yamlFiles) {
     let schema;
@@ -26427,6 +26466,7 @@ function entityKeyFromFile(app, file) {
 }
 var BUILT_SURFACES = /* @__PURE__ */ new Set([
   "home",
+  "planner.work-queue",
   "planner.inbox",
   "planner.today",
   "planner.calendar",
@@ -26671,7 +26711,7 @@ var BobIconPickerModal = class extends obsidian8.SuggestModal {
 var obsidian9 = __toESM(require("obsidian"));
 function attachRequiredValidation(submitBtn, requiredInputs) {
   if (!submitBtn || !requiredInputs?.length) return;
-  const check = () => {
+  const check2 = () => {
     const allFilled = requiredInputs.every((inp) => {
       if (!inp) return true;
       if (inp.type === "checkbox" || inp.type === "radio") return inp.checked;
@@ -26682,10 +26722,10 @@ function attachRequiredValidation(submitBtn, requiredInputs) {
   };
   requiredInputs.forEach((inp) => {
     if (!inp) return;
-    inp.addEventListener("input", check);
-    inp.addEventListener("change", check);
+    inp.addEventListener("input", check2);
+    inp.addEventListener("change", check2);
   });
-  check();
+  check2();
 }
 var BobCaptureModal = class extends obsidian9.Modal {
   constructor(app, opts) {
@@ -27655,10 +27695,10 @@ var BobImportModal = class extends obsidian11.Modal {
     const hint = head.createDiv({ cls: "bob-import-field-hint" });
     hint.appendText("Use field keys as CSV headers for automatic mapping. ");
     hint.createEl("code", { text: def.fields.map((f) => f.key).join(", ") });
-    const list = this.fieldInfoEl.createDiv({ cls: "bob-import-field-list" });
+    const list3 = this.fieldInfoEl.createDiv({ cls: "bob-import-field-list" });
     def.fields.forEach((f, idx) => {
       const required = idx === 0 || f.required === true;
-      const item = list.createDiv({ cls: "bob-import-field-item" + (required ? " required" : "") });
+      const item = list3.createDiv({ cls: "bob-import-field-item" + (required ? " required" : "") });
       item.createDiv({ cls: "bob-import-field-key", text: f.key });
       item.createDiv({ cls: "bob-import-field-label", text: f.label || f.key });
       const meta = [f.type || "text"];
@@ -28420,9 +28460,9 @@ async function regenerateSchemaOutputs(app, settings = {}, opts = {}) {
   const allowLossy = opts.allowLossy === true;
   const loaded = await loadCanonicalSchemaSources(app, settings);
   if (loaded.errors.length) throw new Error(`Schema validation failed: ${loaded.errors.join("; ")}`);
-  const root = loaded.folder.replace(/\/source$/, "");
-  const fileClassFolder = `${root}/fileClasses`;
-  const jsonFolder = `${root}/json-schema`;
+  const root2 = loaded.folder.replace(/\/source$/, "");
+  const fileClassFolder = `${root2}/fileClasses`;
+  const jsonFolder = `${root2}/json-schema`;
   await ensureFolderSync(app, fileClassFolder);
   await ensureFolderSync(app, jsonFolder);
   const expectedFileClasses = /* @__PURE__ */ new Set();
@@ -28753,10 +28793,10 @@ async function moveArchiveFiles(app, moves) {
 }
 async function archiveTemplateAssets(app, schemaFolder, basesFolder, prevKey, settings = {}) {
   const stamp = `${String(prevKey || "previous").replace(/[^a-zA-Z0-9_-]/g, "-")}-${Date.now()}`;
-  const root = String(schemaFolder || "").replace(/\/source$/, "");
+  const root2 = String(schemaFolder || "").replace(/\/source$/, "");
   const schemas = await planArchiveFolder(app, schemaFolder, stamp, [".yaml", ".yml"]);
-  const fileClasses = await planArchiveFolder(app, `${root}/fileClasses`, stamp, [".md"]);
-  const jsonSchemas = await planArchiveFolder(app, `${root}/json-schema`, stamp, [".json"]);
+  const fileClasses = await planArchiveFolder(app, `${root2}/fileClasses`, stamp, [".md"]);
+  const jsonSchemas = await planArchiveFolder(app, `${root2}/json-schema`, stamp, [".json"]);
   const bases = await planArchiveFolder(app, basesFolder, stamp, [".base"]);
   const moves = [...schemas.moves, ...fileClasses.moves, ...jsonSchemas.moves, ...bases.moves];
   const recoveryPath = `${PLUGIN_DIR}/template-switch-${stamp}.json`;
@@ -29028,6 +29068,713 @@ async function pushPartnerExpiryReminders(app, host, candidates) {
   await host.saveSettings();
   host.refreshOpenViews?.();
   return added.length;
+}
+
+// src/queue-index.ts
+var indexedQueueRead = String.raw`
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]).parent))
+import work_queue as queue
+
+base = Path(sys.argv[2])
+root = queue.create_task.key_path("output.tasks", base)
+logs = queue.create_task.key_path("company.schedule-runs", base) / "logs"
+index = json.load(sys.stdin)
+if not root.is_dir() or root.resolve() != (base / index["folder"]).resolve():
+    print(json.dumps(dict(ok=False, error="Check the configured TaskNotes folder against the runner.")))
+    sys.exit()
+
+stats = queue.telemetry(logs)
+warnings = []
+items = []
+try:
+    policy = queue.change(root, dict(action="preferences"))["fields"]
+    stats.update(limit=policy["limit"], paused=policy["paused"])
+except (OSError, ValueError, queue.Hold):
+    policy = None
+    stats.update(paused=True, stale=True)
+    warnings.append("queue settings. Dispatch is blocked until repaired")
+
+for filename in index["files"]:
+    if Path(filename).name != filename or not filename.endswith(".md"):
+        continue
+    path = root / filename
+    try:
+        if path.is_symlink() or not path.is_file():
+            continue
+        item = queue.view(path, path.read_bytes())
+        if item["phase"] in ("Queued", "In progress"):
+            item["notice"] = stats["notices"].get(path.stem, "")
+        items.append(item)
+    except (OSError, ValueError, queue.Hold, TypeError, KeyError):
+        warnings.append(filename)
+
+print(json.dumps(dict(ok=True, result=dict(items=items, stats=stats,
+    settings=policy, warnings=warnings, ceiling=queue.coord.LIMIT))))
+`;
+
+// src/work-queue.ts
+var import_obsidian = require("obsidian");
+function root(app) {
+  return import_obsidian.Platform.isDesktopApp && app.vault.adapter instanceof import_obsidian.FileSystemAdapter ? app.vault.adapter.getBasePath() : "";
+}
+function trustKey(app) {
+  return "bob-workspace:queue:" + root(app);
+}
+function trustedPath(app) {
+  try {
+    return root(app) && localStorage.getItem(trustKey(app)) || "";
+  } catch {
+    return "";
+  }
+}
+function queueEnabled(app) {
+  return !!trustedPath(app);
+}
+function queueScript(app) {
+  return trustedPath(app) || "00-CORE/Agents/skills/tasknotes/scripts/work_queue.py";
+}
+function setQueueEnabled(app, enabled, script = queueScript(app)) {
+  if (!enabled) {
+    localStorage.removeItem(trustKey(app));
+    return;
+  }
+  if (!root(app)) throw new Error("Requires a local desktop vault.");
+  if (!script.endsWith("/work_queue.py") || /[:\\\x00-\x1f]/.test(script) || script.split("/").some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Choose a vault-relative path to work_queue.py.");
+  }
+  localStorage.setItem(trustKey(app), script);
+}
+var uncertain = "The queue response was lost. Refresh and check the task before trying again.";
+function run(binary, args, input, cwd) {
+  const { execFile } = require("child_process");
+  return new Promise((resolve, reject) => {
+    const child = execFile(binary, args, {
+      cwd,
+      shell: false,
+      windowsHide: true,
+      timeout: 3e4,
+      maxBuffer: 12e6,
+      encoding: "utf8"
+    }, (error, stdout, stderr) => {
+      if (!error) return resolve(stdout);
+      const missing = error.code === "ENOENT" || /ModuleNotFoundError|ImportError|not found|No such file/i.test(stderr);
+      reject(new Error(missing ? "Check Python 3.11+, PyYAML, TaskNotes, context-pack and personal-backlog. Windows needs WSL." : uncertain));
+    });
+    child.stdin.on("error", () => {
+    });
+    child.stdin.end(input);
+  });
+}
+async function invoke(app, payload, index) {
+  const script = trustedPath(app);
+  if (!script) throw new Error(import_obsidian.Platform.isDesktopApp ? "Read only. Enable the trusted TaskNotes helper in BOB Workspace settings." : "Read only. Manage assignments in desktop Obsidian.");
+  if (!await app.vault.adapter.exists(script)) throw new Error("TaskNotes helper missing. Check its location in settings.");
+  const base = root(app);
+  const win = process.platform === "win32";
+  const wsl = process.env.SystemRoot + "\\System32\\wsl.exe";
+  const vault = win ? (await run(wsl, ["--exec", "wslpath", "-a", "-u", base], "", base)).trim() : base;
+  if (!vault.startsWith("/") || /[\r\n\0]/.test(vault)) throw new Error("Cannot resolve the local vault path.");
+  const execute = (bin, args2, input2) => win ? run(wsl, ["--exec", bin, ...args2], input2, base) : run(bin, args2, input2, base);
+  const args = [vault + "/" + script, "--vault", vault];
+  let python = true;
+  try {
+    await execute("python3", ["-B", "-P", "-c", "import sys,yaml;sys.exit(sys.version_info < (3,11))"], "");
+  } catch {
+    python = false;
+  }
+  if (payload.action === "create" && payload.fields.linkedTask) {
+    const check2 = [
+      "import pathlib,sys",
+      "sys.path.insert(0,str(pathlib.Path(sys.argv[1]).parent))",
+      "from create_task import key_path",
+      "base=pathlib.Path(sys.argv[2])",
+      'print(key_path("output.tasks",base).resolve().relative_to(base.resolve()).as_posix())'
+    ].join("\n");
+    const probe = ["-B", "-P", "-X", "utf8", "-c", check2, args[0], vault];
+    const actual = python ? await execute("python3", probe, "") : await execute("uv", [
+      "run",
+      "--offline",
+      "--quiet",
+      "--no-project",
+      "--with",
+      "pyyaml>=6.0",
+      "--python",
+      ">=3.11",
+      "python",
+      ...probe
+    ], "");
+    if (actual.trim() !== entityFolder("task")) throw new Error("Planner and the runner use different task folders.");
+  }
+  if (trustedPath(app) !== script) throw new Error("Helper settings changed. Refresh first.");
+  const input = JSON.stringify(index || payload);
+  const readArgs = ["-B", "-P", "-X", "utf8", "-c", indexedQueueRead, args[0], vault];
+  const output = index ? python ? await execute("python3", readArgs, input) : await execute("uv", [
+    "run",
+    "--offline",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "pyyaml>=6.0",
+    "--python",
+    ">=3.11",
+    "python",
+    ...readArgs
+  ], input) : python ? await execute("python3", ["-B", "-X", "utf8", ...args], input) : await execute("uv", ["run", "--offline", "--quiet", "--script", ...args], input);
+  let reply;
+  try {
+    reply = JSON.parse(output);
+  } catch {
+    throw new Error(uncertain);
+  }
+  if (reply?.ok !== true || !reply.result) throw new Error(reply?.error || uncertain);
+  return reply.result;
+}
+function strings(value) {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+function cachedItem(meta, file) {
+  if (meta?.type !== "task" || !strings(meta.tags).includes("coordinated-run")) return null;
+  const phases = /* @__PURE__ */ new Map([
+    ["open", "Draft"],
+    ["next", "Awaiting check"],
+    ["done", "Completed"],
+    ["in-progress", "In progress"],
+    ["awaiting-input", "Needs review"],
+    ["cancelled", "Cancelled"]
+  ]);
+  return {
+    name: file.basename,
+    path: file.path,
+    modified: file.stat.mtime,
+    version: "",
+    editable: false,
+    title: String(meta.title || file.basename),
+    project: String(meta.project || meta.projects || ""),
+    phase: strings(meta.tags).includes("queue-paused") ? "Paused" : phases.get(meta.status) || "Check note",
+    agent: String(meta.agent || ""),
+    reviewers: strings(meta.reviewers),
+    priority: String(meta.priority || ""),
+    scheduled: String(meta.scheduled || ""),
+    completed: String(meta.completedDate || ""),
+    parents: strings(meta.blockedBy).map((x) => x.replace(/^\[\[|\]\]$/g, "")),
+    origin: strings(meta.related),
+    issue: String(meta.awaiting || ""),
+    evidence: "",
+    outcome: "",
+    scope: "",
+    done: "",
+    phrases: []
+  };
+}
+function queuePreview(app, folderPath = entityFolder("task")) {
+  const folder = app.vault.getAbstractFileByPath(folderPath);
+  const items = [];
+  let indexing = false;
+  if (folder instanceof import_obsidian.TFolder) for (const file of folder.children) {
+    if (!(file instanceof import_obsidian.TFile) || file.extension !== "md") continue;
+    const cache = app.metadataCache.getFileCache(file);
+    if (!cache) {
+      indexing = true;
+      continue;
+    }
+    const item = cachedItem(cache.frontmatter, file);
+    if (item) items.push(item);
+  }
+  const now = /* @__PURE__ */ new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  return {
+    unavailable: "Checking runner and assignment details\u2026",
+    items,
+    settings: null,
+    ceiling: 10,
+    warnings: !folder ? ["TaskNotes folder unavailable."] : indexing ? ["all tasks while Obsidian is indexing. Refresh after indexing."] : [],
+    stats: { today, stale: true, used: null, limit: 0, last: null, workers: [], notices: {}, paused: false }
+  };
+}
+async function list(app) {
+  const context = await loadContextPack(app);
+  const folder = resolveContextKeys("{output.tasks}", context) || entityFolder("task");
+  const preview = queuePreview(app, folder);
+  try {
+    const byName = new Map(preview.items.map((item) => [item.name, item]));
+    const data = await invoke(app, { action: "list" }, {
+      folder,
+      files: preview.items.map((item) => item.name + ".md")
+    });
+    if (!Array.isArray(data.items) || !data.stats || !Array.isArray(data.warnings)) throw new Error("Update the TaskNotes helper.");
+    data.warnings.push(...preview.warnings);
+    for (const item of data.items) {
+      const cached = byName.get(item.name);
+      if (cached) Object.assign(item, { path: cached.path, modified: cached.modified, project: cached.project });
+    }
+    return data;
+  } catch (error) {
+    preview.unavailable = error instanceof Error ? error.message : "Local helper unavailable.";
+    return preview;
+  }
+}
+var reads = /* @__PURE__ */ new WeakMap();
+function request(app, payload) {
+  if (payload.action === "preferences") return invoke(app, payload);
+  if (payload.action !== "list") {
+    reads.delete(app);
+    return invoke(app, payload).finally(() => reads.delete(app));
+  }
+  let pending = reads.get(app);
+  if (!pending) {
+    pending = list(app).finally(() => {
+      if (reads.get(app) === pending) reads.delete(app);
+    });
+    reads.set(app, pending);
+  }
+  return pending;
+}
+async function delegationReady(app, folder) {
+  if (!queueEnabled(app)) return false;
+  try {
+    const context = await loadContextPack(app);
+    if (folder !== resolveContextKeys("{output.tasks}", context)) return false;
+    const prefs = await request(app, { action: "preferences" });
+    return !!prefs.fields;
+  } catch {
+    return false;
+  }
+}
+
+// src/work-queue-ui.ts
+var import_obsidian2 = require("obsidian");
+var clients = { codex: "Codex", claude: "Claude Code", gemini: "Gemini / AGY" };
+var agentLabel = (key) => clients[key] || "Unknown agent";
+var restrictions = "Internal text drafts only. Use fictional or approved public information. Agents cannot browse, open notes, run tools, publish or send messages.";
+function action(host, label, run2, primary = false) {
+  const button = host.createEl("button", { text: label, cls: primary ? "bob-btn primary" : "bob-btn" });
+  button.type = "button";
+  button.onclick = async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      await run2();
+    } catch (error) {
+      new import_obsidian2.Notice(error instanceof Error ? error.message : "Refresh before trying again.");
+    } finally {
+      button.disabled = false;
+    }
+  };
+  return button;
+}
+function choice(host, label, options, value) {
+  const select = host.createEl("label", { text: label }).createEl("select");
+  for (const [key, text] of Object.entries(options)) select.createEl("option", { text, value: key });
+  select.value = value;
+  return select;
+}
+function check(host, text, checked = false) {
+  const label = host.createEl("label", { cls: "bob-wq-check" });
+  const input = label.createEl("input", { type: "checkbox" });
+  input.checked = checked;
+  label.createSpan({ text });
+  return input;
+}
+function team(host, initial, update) {
+  const lead = choice(host, "Lead agent", clients, initial.agent);
+  const group = host.createEl("fieldset");
+  group.createEl("legend", { text: "Independent reviewers" });
+  const boxes = Object.entries(clients).map(([name, label]) => ({
+    name,
+    input: check(group, label, initial.reviewers.includes(name))
+  }));
+  function read() {
+    return { agent: lead.value, reviewers: boxes.filter((b) => b.input.checked).map((b) => b.name) };
+  }
+  function sync() {
+    for (const { name, input } of boxes) {
+      input.disabled = name === lead.value;
+      if (input.disabled) input.checked = false;
+    }
+    update(1 + read().reviewers.length);
+  }
+  lead.onchange = sync;
+  for (const box of boxes) box.input.onchange = sync;
+  sync();
+  return read;
+}
+function available({ stats }) {
+  return stats.stale || stats.used == null ? null : Math.max(0, stats.limit - stats.used);
+}
+function estimate(data, count) {
+  const left = available(data);
+  return `${count} estimated call(s) \xB7 ${left ?? "Unknown"} remaining today. ` + (count > data.stats.limit ? "This exceeds the daily limit." : left != null && count > left ? "Insufficient capacity today." : "");
+}
+function note(host, text) {
+  if (text) host.createDiv({ cls: "bob-wq-note", text });
+}
+function panel(host, label) {
+  const details = host.createEl("details");
+  details.createEl("summary", { text: label });
+  return details;
+}
+function excerpts(text = "") {
+  return text.replace(/^\d{4}-\d{2}-\d{2} \| [a-f0-9]{12}\s*?(?=\n|$)/, "").replace(/^Verified input reference \(internal only\) REF-[a-f0-9]+$/gm, "").replace(
+    /^\*\*(claude|codex|gemini) — ([A-Z]+)\*\*$/gm,
+    (_, agent, verdict) => agentLabel(agent) + " \xB7 " + verdict
+  ).replace(/^ {4}/gm, "").trim();
+}
+function describe(data, name) {
+  const item = data.items.find((x) => x.name === name);
+  return item ? item.title + " \xB7 " + item.phase : name + " \xB7 Missing";
+}
+function list2(app) {
+  return request(app, { action: "list" });
+}
+var AssignmentModal = class extends import_obsidian2.Modal {
+  constructor(app, data, refresh, linkedTask) {
+    super(app);
+    this.data = data;
+    this.refresh = refresh;
+    this.linkedTask = linkedTask;
+  }
+  start(title) {
+    this.titleEl.setText(title);
+    if (this.modalEl) this.modalEl.scrollTop = 0;
+    this.contentEl.empty();
+    this.contentEl.addClass("bob-wq");
+    return this.contentEl;
+  }
+  edit(item, retry = false) {
+    const host = this.start(retry ? "Prepare corrected retry" : item ? "Edit draft" : "New assignment");
+    note(host, restrictions);
+    if (retry) note(host, "Check the previous attempt first. It may have finished. Saving creates a separate draft and keeps the original evidence.");
+    if (this.linkedTask) note(host, "Linked to " + this.linkedTask + ". The original task stays unchanged. Its contents are not copied.");
+    const input = (label, value = "", type = "text") => {
+      const field = host.createEl("label", { text: label }).createEl("input", { type });
+      field.value = value;
+      return field;
+    };
+    const area = (parent, label, value = "") => {
+      const field = parent.createEl("label", { text: label }).createEl("textarea");
+      field.value = value;
+      field.rows = 3;
+      return field;
+    };
+    const title = input("Assignment title", retry ? ("Retry " + item.title).slice(0, 100) : item?.title);
+    title.maxLength = 100;
+    const outcome = area(host, "What should BOB deliver?", item?.outcome);
+    const scope = area(host, "Approved context and source text", item?.scope);
+    const done = area(host, "What does a good result look like?", item?.done.replace(/\s*Include these exact phrases in the draft\.\s*$/, ""));
+    const cost = host.createDiv({ cls: "bob-wq-note" });
+    const readTeam = team(host, { ...this.data.settings, ...item || {} }, (n) => cost.setText(estimate(this.data, n)));
+    const priority = choice(host, "Priority", { high: "High", normal: "Normal", low: "Low" }, item?.priority || "normal");
+    const scheduled = input("Earliest execution", !retry && item?.scheduled || this.data.stats.today, "date");
+    const parents = new Set(item?.parents || []);
+    const picker = panel(host, "Prerequisites \xB7 " + parents.size + " selected");
+    note(picker, "Select up to three. Only independently reviewed results verified by the runner can be used.");
+    const candidates = this.data.items.filter((i) => i.name !== item?.name && i.reviewers.length && !["Needs review", "Check note", "Cancelled"].includes(i.phase)).map((i) => i.name);
+    for (const name of /* @__PURE__ */ new Set([...parents, ...candidates])) {
+      const box = check(picker, describe(this.data, name), parents.has(name));
+      box.onchange = () => {
+        if (box.checked) parents.add(name);
+        else parents.delete(name);
+        picker.querySelector("summary").setText("Prerequisites \xB7 " + parents.size + " selected");
+      };
+    }
+    const advanced = panel(host, "Advanced verification");
+    const phrases = area(advanced, "Required wording, one phrase per line", item?.phrases.join("\n") || "Internal draft");
+    note(advanced, "If blank, the runner requires \u201CInternal draft\u201D. Each reviewer sees the same draft.");
+    const controls = host.createDiv({ cls: "bob-wq-row" });
+    action(controls, "Cancel editing", () => this.close());
+    action(controls, "Save draft", async () => {
+      const fields = {
+        title: title.value,
+        outcome: outcome.value,
+        scope: scope.value,
+        done: done.value,
+        ...readTeam(),
+        priority: priority.value,
+        scheduled: scheduled.value,
+        parents: [...parents],
+        phrases: phrases.value.split("\n").map((s) => s.trim()).filter(Boolean),
+        ...this.linkedTask && !item ? { linkedTask: this.linkedTask } : {}
+      };
+      const saved = await request(this.app, {
+        action: retry ? "retry" : item ? "edit" : "create",
+        name: item?.name,
+        version: item?.version,
+        fields
+      });
+      new import_obsidian2.Notice("Draft saved. Approval is still required.");
+      this.refresh();
+      this.review(saved);
+      host.scrollTop = 0;
+    }, true);
+    title.focus();
+  }
+  review(item) {
+    const host = this.start(item.title);
+    const { data } = this;
+    note(host, [
+      item.phase,
+      item.priority + " priority",
+      item.scheduled && "From " + item.scheduled,
+      item.completed && "Completed " + item.completed
+    ].filter(Boolean).join(" \xB7 "));
+    const section = (title, text) => {
+      if (!text) return;
+      host.createEl("h4", { text: title });
+      host.createDiv({ text, cls: "bob-wq-copy" });
+    };
+    section("Execution plan", agentLabel(item.agent) + " drafts \u2192 " + (item.reviewers.length ? "Independent review by " + item.reviewers.map(agentLabel).join(" and ") : "No independent review"));
+    note(host, estimate(data, 1 + item.reviewers.length));
+    section("Requested outcome", item.outcome);
+    section("Approved context", item.scope);
+    section("Acceptance criteria", item.done);
+    section("Required wording", item.phrases.join(" \xB7 "));
+    section("Prerequisites", item.parents.map((p) => describe(data, p)).join("\n"));
+    for (const name of item.parents) {
+      const source = data.items.find((i) => i.name === name);
+      if (source?.evidence) panel(host, source.title + " \xB7 Saved evidence").createDiv({ text: excerpts(source.evidence), cls: "bob-wq-copy" });
+    }
+    section("Result and review evidence", excerpts(item.evidence));
+    section("Runner feedback", item.issue || item.notice);
+    if (/uncertain/i.test(item.issue || item.notice || "")) note(host, "An agent may already have completed this work. Check its history before authorizing a separate attempt.");
+    section("Work depending on this", data.items.filter((i) => i.parents.includes(item.name)).map((i) => i.title).join("\n"));
+    if (item.phase === "Needs review") note(host, "Inspect the result and reviews before preparing a correction. A new approval can incur another call.");
+    if (item.phase === "Check note") note(host, "Check for changes to the task or its approval. Resolve the issue before another run.");
+    if (item.phase === "Completed") note(host, "Inspect the deliverable before accepting it. The original task remains separate.");
+    const controls = host.createDiv({ cls: "bob-wq-row" });
+    const open = (name) => this.app.workspace.openLinkText((item.path?.split("/").slice(0, -1).join("/") || entityFolder("task")) + "/" + name + ".md", "", "tab");
+    action(controls, "Open TaskNote", () => open(item.name));
+    for (const link of item.origin || []) {
+      if (/^\[\[[\p{L}\p{N}_ .()-]+\]\]$/u.test(link)) action(controls, "Open original", () => open(link.slice(2, -2)));
+    }
+    if (data.unavailable || !data.settings) return;
+    if (item.editable) action(controls, "Edit draft", () => this.edit(item));
+    if (item.phase === "Needs review") action(controls, "Prepare corrected retry", () => this.edit(item, true));
+    const change = async (operation, confirmed = false) => {
+      await request(this.app, { action: operation, name: item.name, version: item.version, confirmed });
+      this.close();
+      new import_obsidian2.Notice(operation === "pause" ? "Assignment paused." : "Approved for scheduled pickup.");
+      this.refresh();
+    };
+    if (item.phase === "Queued") action(controls, "Pause", () => change("pause"));
+    if (item.editable || item.phase === "Paused") {
+      note(host, restrictions);
+      if (data.stats.paused) note(host, "Global pickup is paused.");
+      if (item.parents.length) note(host, "Approval selects the named assignments. Their verified results are checked and supplied at execution, even if they finish later.");
+      const consent = check(host, "I approve sharing this assignment, source text and verified prerequisite results with the selected agents. All inputs are fictional or approved public text.");
+      const resume = item.phase === "Paused";
+      const approve = action(host, resume ? "Approve and resume" : "Approve and queue", async () => {
+        if (consent.checked) await change(resume ? "resume" : "approve", true);
+      }, true);
+      approve.disabled = true;
+      consent.onchange = () => approve.disabled = !consent.checked;
+    }
+  }
+};
+async function newAssignment(app, linkedTask, refresh = () => {
+}) {
+  try {
+    const data = await list2(app);
+    if (data.unavailable || !data.settings) throw Error(data.unavailable || "Check queue settings first.");
+    const modal = new AssignmentModal(app, data, refresh, linkedTask);
+    modal.open();
+    modal.edit();
+  } catch (error) {
+    new import_obsidian2.Notice(String(error));
+  }
+}
+function queueViews(item, data) {
+  const views = ["All"];
+  const phase = item.phase;
+  if (phase === "Draft") views.push("Drafts");
+  if (item.editable) views.push("Awaiting approval");
+  if (phase === "Queued") views.push("Queued");
+  if (phase === "In progress") views.push("Running");
+  if (phase === "Completed" || phase === "Paused") views.push(phase);
+  const queued = phase === "Queued" || phase === "In progress";
+  const notice = item.notice || "";
+  const waiting = queued && (/^Waiting for /i.test(notice) || item.parents.some((name) => data.items.find((i) => i.name === name)?.phase !== "Completed"));
+  if (waiting) views.push("Waiting for dependencies");
+  const scheduled = phase === "Queued" && item.scheduled > data.stats.today;
+  if (scheduled) views.push("Scheduled");
+  const blocked = queued && (item.parents.some((name) => !data.items.some((i) => i.name === name)) || !!notice && !/^(Waiting for |future$|queue paused$|daily limit|eligible$)/i.test(notice));
+  if (blocked || phase === "Needs review" || phase === "Check note" || item.issue) {
+    views.push("Needs You", "Failed or blocked");
+  } else if (phase === "Queued" && !scheduled && !waiting && !data.stats.paused && !data.unavailable && !notice && available(data) >= 1 + item.reviewers.length) {
+    views.push("Ready");
+  }
+  return views;
+}
+function queueHealth(data) {
+  const { stats } = data;
+  if (data.unavailable) return "Runner status unavailable \xB7 " + data.unavailable;
+  if (!stats.last || stats.stale) return stats.last ? "Runner overdue" : "Runner status unknown";
+  if (stats.workers?.length) return "Processing \xB7 " + stats.workers.map(agentLabel).join(", ");
+  if (stats.paused) return "Pickup paused";
+  if (available(data) === 0) return "Daily capacity exhausted";
+  if (data.items.some((i) => i.phase === "In progress")) return "In progress \xB7 Active agent unconfirmed";
+  if (data.items.some((i) => /unavailable|not installed|not found|CLI failed/i.test(i.issue || i.notice || ""))) return "Check agent availability \xB7 See Needs You";
+  if (data.items.some((i) => i.phase === "Needs review")) return "Last check received \xB7 Review held work";
+  if (data.items.some((i) => i.phase === "Queued" && /^Waiting for /.test(i.notice || ""))) return "Waiting for dependencies";
+  if (data.items.some((i) => i.phase === "Queued")) return "Last check received \xB7 Awaiting pickup";
+  return "Idle \xB7 Waiting for approved work";
+}
+function renderBoard(host, app, filter, open, state = {}) {
+  const root2 = host.createDiv({ cls: "bob-wq" });
+  let query = state.query || "", sort = state.sort || "activity";
+  let generation = 0;
+  async function refresh() {
+    const id = ++generation;
+    try {
+      const data = await list2(app);
+      if (id !== generation) return;
+      paint(data);
+    } catch (error) {
+      if (id !== generation) return;
+      root2.empty();
+      note(root2, "Queue unavailable. " + String(error));
+      action(root2, "Try again", refresh);
+    }
+  }
+  function paint(data) {
+    root2.empty();
+    const { items, stats } = data;
+    const rows = items.map((item) => ({ item, views: queueViews(item, data) }));
+    const count = (view2) => rows.filter((r) => r.views.includes(view2)).length;
+    const header = root2.createDiv({ cls: "bob-wq-row" });
+    header.createEl("h2", { text: "Work Queue" });
+    if (open) action(header, "Open Work Queue", () => open("All"));
+    if (!data.unavailable && data.settings) action(header, "New assignment", () => newAssignment(app, void 0, refresh), true);
+    action(header, "Refresh", refresh);
+    const metrics = root2.createDiv({ cls: "bob-wq-metrics" });
+    const metric = (name, value, target) => {
+      const button = action(metrics, name, () => open ? open(target) : selectFilter(target));
+      button.createEl("strong", { text: String(value) });
+    };
+    metric("Ready / queued", count("Ready") + " / " + count("Queued"), "Queued");
+    metric("In progress", count("Running"), "Running");
+    metric("Awaiting approval", count("Awaiting approval"), "Awaiting approval");
+    metric("Needs You", count("Needs You"), "Needs You");
+    metric("Completed today", items.filter((i) => i.phase === "Completed" && i.completed.startsWith(stats.today)).length, "Completed");
+    metric("Calls left", available(data) == null ? "\u2014" : available(data) + " / " + stats.limit, "All");
+    note(root2, queueHealth(data) + (stats.last ? " \xB7 Last check " + stats.last : ""));
+    if (stats.paused) note(root2, "New pickups are paused.");
+    for (const warning of data.warnings) note(root2, "Could not read " + warning);
+    if (open) {
+      for (const label of ["Running", "Needs You", "Completed"]) {
+        const recent = rows.filter((r) => r.views.includes(label)).sort((a, b) => b.item.completed.localeCompare(a.item.completed));
+        if (recent.length) note(root2, label + " \xB7 " + recent.slice(0, 2).map((r) => r.item.title).join(", "));
+      }
+      return;
+    }
+    const controls = root2.createDiv({ cls: "bob-wq-row" });
+    const filters = [
+      "All",
+      "Drafts",
+      "Awaiting approval",
+      "Ready",
+      "Queued",
+      "Scheduled",
+      "Running",
+      "Waiting for dependencies",
+      "Needs You",
+      "Paused",
+      "Completed",
+      "Failed or blocked"
+    ];
+    const view = choice(controls, "View", Object.fromEntries(filters.map((s) => [s, s])), filter);
+    const search = controls.createEl("label", { text: "Search" }).createEl("input", { type: "search" });
+    search.value = query;
+    const order = choice(controls, "Sort by", { activity: "Last activity", title: "Title", priority: "Priority", scheduled: "Earliest date" }, sort);
+    const result = root2.createDiv();
+    function selectFilter(name) {
+      state.filter = filter = name;
+      view.value = name;
+      draw();
+    }
+    function draw() {
+      result.empty();
+      const priority = ["high", "normal", "low"];
+      const found = rows.filter(({ item: i, views }) => views.includes(filter) && [i.title, i.project, i.priority, i.phase, i.agent, ...i.reviewers, i.issue, i.notice].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+      found.sort(({ item: a }, { item: b }) => sort === "activity" ? (b.modified || 0) - (a.modified || 0) || b.completed.localeCompare(a.completed) : sort === "priority" ? priority.indexOf(a.priority) - priority.indexOf(b.priority) : sort === "title" ? a.title.localeCompare(b.title) : a.scheduled.localeCompare(b.scheduled));
+      if (!found.length) note(result, "No assignments in this view.");
+      for (const { item, views } of found) {
+        const card = result.createEl("article");
+        card.createEl("strong", { text: item.title });
+        note(card, [
+          item.project,
+          item.priority,
+          item.phase,
+          ...views.filter((v) => ["Ready", "Waiting for dependencies", "Scheduled", "Needs You"].includes(v)),
+          item.completed || item.scheduled,
+          item.modified && "Updated " + new Date(item.modified).toLocaleString()
+        ].filter(Boolean).join(" \xB7 "));
+        note(card, agentLabel(item.agent) + (item.reviewers.length ? " \u2192 " + item.reviewers.map(agentLabel).join(" + ") : "") + " \xB7 " + (1 + item.reviewers.length) + " estimated call(s)");
+        if (item.parents.length) note(card, "Depends on " + item.parents.map((p) => describe(data, p)).join(", "));
+        note(card, item.issue || item.notice);
+        action(card, item.phase === "Completed" ? "Inspect result" : item.editable ? "Review assignment" : "View assignment", () => {
+          const modal = new AssignmentModal(app, data, refresh);
+          modal.open();
+          modal.review(item);
+        });
+      }
+    }
+    search.oninput = () => {
+      state.query = query = search.value;
+      draw();
+    };
+    view.onchange = () => selectFilter(view.value);
+    order.onchange = () => {
+      state.sort = sort = order.value;
+      draw();
+    };
+    draw();
+  }
+  root2.addEventListener?.("bob-queue-refresh", () => {
+    if (!root2.contains(root2.ownerDocument.activeElement)) void refresh();
+  });
+  paint(queuePreview(app));
+  return refresh();
+}
+function renderQueue(host, app, filter = "All", state = {}) {
+  return renderBoard(host, app, filter, void 0, state);
+}
+function renderQueueSummary(host, app, open) {
+  return renderBoard(host, app, "All", open);
+}
+async function renderQueueSettings(host, app) {
+  const root2 = host.createDiv({ cls: "bob-wq" });
+  root2.createEl("h3", { text: "Agent coordination" });
+  note(root2, restrictions);
+  note(root2, "The scheduler checks every 15 minutes. Only explicitly approved work may run. Defaults apply to new assignments.");
+  try {
+    const data = await list2(app);
+    note(root2, queueHealth(data));
+    if (data.unavailable) return;
+    note(root2, "Local helper connected. Client availability is confirmed only during execution.");
+    const diagnostics = panel(root2, "Runner diagnostics");
+    note(diagnostics, "Last check \xB7 " + (data.stats.last || "Unknown"));
+    note(diagnostics, "Calls reserved \xB7 " + (data.stats.stale ? "Unknown" : data.stats.used ?? "Unknown"));
+    for (const item of data.items) if (item.notice || item.issue) note(diagnostics, item.title + " \xB7 " + (item.issue || item.notice));
+    const prefs = await request(app, { action: "preferences" });
+    const read = team(root2, prefs.fields, () => {
+    });
+    const limit = root2.createEl("label", { text: "Daily call limit" }).createEl("input", { type: "number" });
+    limit.min = "1";
+    limit.max = String(Math.min(prefs.ceiling, 10));
+    limit.value = String(prefs.fields.limit);
+    const paused = check(root2, "Pause new pickups", prefs.fields.paused);
+    action(root2, "Save preferences", async () => {
+      if (!limit.value || !limit.reportValidity()) throw Error("Choose a daily limit from 1 to " + limit.max + ".");
+      await request(app, { action: "settings", version: prefs.version, fields: { ...read(), limit: limit.valueAsNumber, paused: paused.checked } });
+      new import_obsidian2.Notice("Queue preferences saved.");
+      root2.remove();
+      await renderQueueSettings(host, app);
+    }, true);
+  } catch (error) {
+    note(root2, "Preferences unavailable. " + String(error));
+  }
 }
 
 // src/help-content.ts
@@ -29733,6 +30480,8 @@ var obsidian16 = __toESM(require("obsidian"));
 var BobEntityCreateModal = class extends obsidian16.Modal {
   constructor(app, entityKey, opts) {
     super(app);
+    this.delegate = opts.delegate;
+    this.delegationAvailable = opts.delegationAvailable;
     this.entityKey = entityKey;
     this.def = ENTITIES[entityKey];
     this.onSubmit = opts.onSubmit;
@@ -29744,6 +30493,22 @@ var BobEntityCreateModal = class extends obsidian16.Modal {
     contentEl.addClass("bob-create-modal");
     if (modalEl) modalEl.addClass("bob-create-modal-shell");
     contentEl.createEl("h3", { cls: "bob-create-title", text: `New ${this.def.label}` });
+    if (this.entityKey === "task" && this.delegate) {
+      const label = contentEl.createEl("label", { text: "Who will do this work? " });
+      const owner = label.createEl("select");
+      owner.createEl("option", { text: "Myself" });
+      const ai = owner.createEl("option", { text: "AI agent" });
+      if (this.delegationAvailable) {
+        ai.disabled = true;
+        void this.delegationAvailable.then((ready) => {
+          ai.disabled = !ready;
+        });
+      }
+      owner.onchange = () => {
+        owner.selectedIndex = 0;
+        this.delegate();
+      };
+    }
     const form = contentEl.createDiv({ cls: "bob-create-form" });
     const inputs = [];
     const baseRequired = [];
@@ -29892,9 +30657,9 @@ var BobEntityCreateModal = class extends obsidian16.Modal {
     const names = listEntities(this.app, entityKey).map((e) => String(entityValue(e, primary, def) || e.basename).trim()).filter(Boolean).sort((a, b) => a.localeCompare(b));
     if (!names.length) return;
     const listId = `bob-ref-${entityKey}-${Math.random().toString(36).slice(2, 8)}`;
-    const list = row.createEl("datalist");
-    list.id = listId;
-    names.forEach((n) => list.createEl("option", { value: `[[${n}]]` }));
+    const list3 = row.createEl("datalist");
+    list3.id = listId;
+    names.forEach((n) => list3.createEl("option", { value: `[[${n}]]` }));
     input.setAttr("list", listId);
     input.placeholder = `e.g. [[${names[0]}]]`;
   }
@@ -30734,6 +31499,7 @@ var BobAppView = class extends obsidian19.ItemView {
   /** Optional parsed-base cache cleared on metadata changes (set externally when present). */
   constructor(leaf, plugin) {
     super(leaf);
+    this.queueState = {};
     this.plugin = plugin;
     const raw = plugin.settings.defaultTab || "planner.today";
     this.mode = this._migrateModeId(raw);
@@ -30749,9 +31515,9 @@ var BobAppView = class extends obsidian19.ItemView {
     this._renderSeq = 0;
   }
   _toggleMobileNav(force) {
-    const root = this.containerEl.children[1];
+    const root2 = this.containerEl.children[1];
     this.mobileNavOpen = typeof force === "boolean" ? force : !this.mobileNavOpen;
-    if (root) root.toggleClass("bob-mobile-nav-open", this.mobileNavOpen);
+    if (root2) root2.toggleClass("bob-mobile-nav-open", this.mobileNavOpen);
   }
   async openEntityDetail(entityKey, file) {
     if (!file || !entityKey) return;
@@ -30787,10 +31553,10 @@ var BobAppView = class extends obsidian19.ItemView {
   async _toggleBobDark() {
     const dark = !this.plugin.settings.bobAppDark;
     this.plugin.settings.bobAppDark = dark;
-    const root = this.containerEl.children[1];
-    if (root && typeof root.toggleClass === "function") {
-      root.toggleClass("bob-dark", dark);
-      const themeBtn = root.querySelector(".bob-app-topbar .bob-topbar-icon-btn");
+    const root2 = this.containerEl.children[1];
+    if (root2 && typeof root2.toggleClass === "function") {
+      root2.toggleClass("bob-dark", dark);
+      const themeBtn = root2.querySelector(".bob-app-topbar .bob-topbar-icon-btn");
       if (themeBtn) {
         try {
           obsidian19.setIcon(themeBtn, dark ? "sun" : "moon");
@@ -30918,6 +31684,32 @@ var BobAppView = class extends obsidian19.ItemView {
   getIcon() {
     return "sparkles";
   }
+  queueVisible() {
+    return this._visibleNavGroups().some((group) => group.items?.some((item) => item.id === "planner.work-queue"));
+  }
+  canDelegate(file) {
+    if (!queueEnabled(this.app) || !this.queueVisible()) return false;
+    if (!file) return true;
+    const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+    return file.parent?.path === entityFolder("task") && fm?.type === "task" && ["open", "next"].includes(fm.status) && !fm.execution && !fm.client_id && !fm.blockedBy?.length && !fm.awaiting && !fm.gate_required && !fm.run_command && !fm.lock_until && !fm.recurrence && !fm.tags?.includes?.("scheduled-run") && !fm.tags?.includes?.("coordinated-run");
+  }
+  chooseDelegation() {
+    const view = this;
+    class TaskPicker extends obsidian19.FuzzySuggestModal {
+      getItems() {
+        return listEntityFiles(view.app, "task").filter((file) => view.canDelegate(file));
+      }
+      getItemText(file) {
+        return view.app.metadataCache.getFileCache(file)?.frontmatter?.title || file.basename;
+      }
+      onChooseItem(file) {
+        newAssignment(view.app, file.basename);
+      }
+    }
+    const picker = new TaskPicker(this.app);
+    picker.setPlaceholder("Choose an open task to link. Its content stays private.");
+    picker.open();
+  }
   async setMode(m) {
     this.mode = this._migrateModeId(m);
     if (this.mode === "client-work.overview") {
@@ -30940,6 +31732,10 @@ var BobAppView = class extends obsidian19.ItemView {
   async onOpen() {
     this.containerEl.children[1].empty();
     await this.render();
+    this.registerInterval(window.setInterval(() => {
+      if (!queueEnabled(this.app) || !this.containerEl.isShown() || this.containerEl.ownerDocument.hidden) return;
+      this.containerEl.querySelector(".bob-wq")?.dispatchEvent(new Event("bob-queue-refresh"));
+    }, 5 * 60 * 1e3));
     this._renderQueued = false;
     this._scheduleRender = obsidian19.debounce(() => {
       if (!this.containerEl.isShown()) {
@@ -30988,6 +31784,7 @@ var BobAppView = class extends obsidian19.ItemView {
   }
   _modeUsesEntityFolder(path) {
     if (!path) return false;
+    if (this.mode === "planner.work-queue" && !this.detailFile) return path.startsWith(entityFolder("task") + "/");
     return Object.keys(ENTITIES).some((key) => {
       const folder = entityFolder(key);
       return folder && (path === folder || path.startsWith(folder + "/"));
@@ -31001,15 +31798,15 @@ var BobAppView = class extends obsidian19.ItemView {
   async render() {
     this._closeColumnFilterMenu();
     this._teardownCanvasLeaf();
-    const root = this.containerEl.children[1];
-    const previousNav = root.querySelector ? root.querySelector(".bob-app-nav") : null;
+    const root2 = this.containerEl.children[1];
+    const previousNav = root2.querySelector ? root2.querySelector(".bob-app-nav") : null;
     const previousNavScrollTop = previousNav ? previousNav.scrollTop : this._navScrollTop || 0;
     const renderSeq = ++this._renderSeq;
     this._detailSaveCleanup?.();
     this._detailSaveCleanup = void 0;
-    root.empty();
-    root.addClass("bob-app");
-    root.toggleClass("bob-dark", !!this.plugin.settings.bobAppDark);
+    root2.empty();
+    root2.addClass("bob-app");
+    root2.toggleClass("bob-dark", !!this.plugin.settings.bobAppDark);
     if (!SURFACE_BY_ID[this.mode]) this.mode = this._migrateModeId(this.mode);
     const active = SURFACE_BY_ID[this.mode] || SURFACE_BY_ID.home || ALL_SURFACES[0] || {
       id: "home",
@@ -31018,7 +31815,7 @@ var BobAppView = class extends obsidian19.ItemView {
       desc: "No configured surfaces."
     };
     const activeParentId = active?.parent || null;
-    const topbar = root.createDiv({ cls: "bob-app-topbar" });
+    const topbar = root2.createDiv({ cls: "bob-app-topbar" });
     const topLeft = topbar.createDiv({ cls: "bob-app-topbar-left" });
     const burger = topLeft.createEl("button", { cls: "bob-mobile-burger" });
     try {
@@ -31038,7 +31835,7 @@ var BobAppView = class extends obsidian19.ItemView {
     }
     themeBtn.title = dark ? "BOB Workspace: switch to light" : "BOB Workspace: switch to dark";
     themeBtn.addEventListener("click", () => this._toggleBobDark());
-    const body = root.createDiv({ cls: "bob-app-body" });
+    const body = root2.createDiv({ cls: "bob-app-body" });
     const backdrop = body.createDiv({ cls: "bob-mobile-backdrop" });
     backdrop.addEventListener("click", () => this._toggleMobileNav(false));
     const nav = body.createDiv({ cls: "bob-app-nav" });
@@ -31145,11 +31942,11 @@ var BobAppView = class extends obsidian19.ItemView {
         head.addEventListener("click", () => this.toggleGroup(group.id));
       }
       if (!isCollapsed || !group.label) {
-        const list = groupEl.createDiv({ cls: "bob-nav-group-items" });
+        const list3 = groupEl.createDiv({ cls: "bob-nav-group-items" });
         group.items.forEach((s) => {
           const isActive = this.mode === s.id;
           const isActiveParent = activeParentId === s.id;
-          const item = list.createDiv({
+          const item = list3.createDiv({
             cls: "bob-app-nav-item" + (isActive ? " active" : "") + (isActiveParent ? " active-parent" : "")
           });
           if (isActive) item.setAttribute("aria-current", "page");
@@ -31206,6 +32003,18 @@ var BobAppView = class extends obsidian19.ItemView {
       await this.renderCanvasSurface(content, this.canvasFile);
       return;
     }
+    if (this.mode === "home" && this.plugin.settings.showQueueSummary !== false && this.queueVisible()) {
+      void renderQueueSummary(content.createDiv({ cls: "bob-wq-summary" }), this.app, (filter) => {
+        this.queueState = { filter };
+        void this.setMode("planner.work-queue");
+      });
+    }
+    if (this.mode === "planner.worklists" && this.canDelegate()) {
+      const slot = content.createDiv();
+      void delegationReady(this.app, entityFolder("task")).then((ready) => {
+        if (ready && slot.isConnected) slot.createEl("button", { cls: "bob-btn", text: "Delegate a task\u2026" }).onclick = () => this.chooseDelegation();
+      });
+    }
     const configuredDashboard = resolveSurfaceConfig(this.mode);
     if (configuredDashboard) {
       await this.renderConfigDashboard(this.mode, content, { config: configuredDashboard });
@@ -31213,6 +32022,13 @@ var BobAppView = class extends obsidian19.ItemView {
     }
     const route = {
       "home": () => this.renderHome(content),
+      "planner.work-queue": () => {
+        if (this.queueVisible()) {
+          void renderQueue(content, this.app, this.queueState.filter, this.queueState);
+          return;
+        }
+        content.createEl("p", { text: "Work Queue is hidden in this workspace." });
+      },
       "planner.inbox": () => this.renderInbox(content),
       "planner.today": () => this.renderTodayPane(content),
       "planner.calendar": () => this.renderPlannerPane(content),
@@ -31244,9 +32060,9 @@ var BobAppView = class extends obsidian19.ItemView {
       this.renderComingSoon(content, active);
     }
   }
-  renderComingSoon(root, surface) {
-    root.addClass("bob-soon");
-    const wrap = root.createDiv({ cls: "bob-soon-wrap" });
+  renderComingSoon(root2, surface) {
+    root2.addClass("bob-soon");
+    const wrap = root2.createDiv({ cls: "bob-soon-wrap" });
     wrap.createDiv({ cls: "bob-eyebrow", text: "COMING SOON" });
     wrap.createDiv({ cls: "bob-soon-title", text: surface.label });
     wrap.createDiv({ cls: "bob-soon-desc", text: surface.desc });
@@ -31272,10 +32088,10 @@ var BobAppView = class extends obsidian19.ItemView {
     await this.render();
   }
   // #2 — the canvas library: every canvas is reachable from BOB.
-  renderCanvasLibrary(root) {
+  renderCanvasLibrary(root2) {
     const files = this._scanCanvasFiles();
     this._renderPageHeader(
-      root,
+      root2,
       "Canvases",
       `${files.length} ${files.length === 1 ? "canvas" : "canvases"} in the vault \xB7 open full-page or in a tab`,
       (right) => {
@@ -31285,22 +32101,22 @@ var BobAppView = class extends obsidian19.ItemView {
       { configuredActions: false }
     );
     if (!files.length) {
-      const card = root.createDiv({ cls: "bob-dash-card" });
+      const card = root2.createDiv({ cls: "bob-dash-card" });
       card.createDiv({ cls: "bob-dash-card-body" }).createDiv({ cls: "bob-empty", text: "No canvases yet. Create one in Obsidian (New canvas) and it will appear here." });
       return;
     }
-    const wrap = root.createDiv({ cls: "bob-canvas-library" });
+    const wrap = root2.createDiv({ cls: "bob-canvas-library" });
     const search = wrap.createEl("input", { cls: "bob-canvas-search", type: "search", placeholder: "Search canvases\u2026" });
-    const list = wrap.createDiv({ cls: "bob-canvas-list" });
+    const list3 = wrap.createDiv({ cls: "bob-canvas-list" });
     const draw = (q) => {
-      list.empty();
+      list3.empty();
       const needle = String(q || "").trim().toLowerCase();
       const shown = needle ? files.filter((f) => f.path.toLowerCase().includes(needle)) : files;
       if (!shown.length) {
-        list.createDiv({ cls: "bob-empty", text: "No canvases match." });
+        list3.createDiv({ cls: "bob-empty", text: "No canvases match." });
         return;
       }
-      shown.forEach((f) => this._renderCanvasRow(list, f));
+      shown.forEach((f) => this._renderCanvasRow(list3, f));
     };
     search.addEventListener("input", obsidian19.debounce(() => draw(search.value), 150, true));
     draw("");
@@ -31401,8 +32217,8 @@ var BobAppView = class extends obsidian19.ItemView {
     }
     await this._writeGeneratedCanvas(`Process - ${def.plural}`, data, this._boardManifest("process-runway", data));
   }
-  _renderCanvasRow(list, file) {
-    const row = list.createDiv({ cls: "bob-canvas-row" });
+  _renderCanvasRow(list3, file) {
+    const row = list3.createDiv({ cls: "bob-canvas-row" });
     const icon = row.createDiv({ cls: "bob-canvas-row-icon" });
     try {
       obsidian19.setIcon(icon, "layout-dashboard");
@@ -31429,9 +32245,9 @@ var BobAppView = class extends obsidian19.ItemView {
     });
   }
   // #1 — full-page canvas render inside the BOB shell.
-  async renderCanvasSurface(root, file) {
+  async renderCanvasSurface(root2, file) {
     const folder = file.parent?.path && file.parent.path !== "/" ? file.parent.path : "Canvas";
-    this._renderPageHeader(root, file.basename, folder, (right) => {
+    this._renderPageHeader(root2, file.basename, folder, (right) => {
       const back = right.createEl("button", { cls: "bob-btn bob-btn-small bob-btn-ghost", text: "\u2190 Canvases" });
       back.addEventListener("click", () => {
         void this.setMode("misc.canvases");
@@ -31441,7 +32257,7 @@ var BobAppView = class extends obsidian19.ItemView {
         this.app.workspace.openLinkText(file.path, "", true);
       });
     }, { configuredActions: false });
-    const stage = root.createDiv({ cls: "bob-canvas-stage" });
+    const stage = root2.createDiv({ cls: "bob-canvas-stage" });
     try {
       await this._mountLiveCanvas(stage, file);
     } catch (err) {
@@ -31516,8 +32332,8 @@ var BobAppView = class extends obsidian19.ItemView {
     }
   }
   /* ── Generic page header ────────────────── */
-  _renderPageHeader(root, title, subtitle, actions, options = {}) {
-    const head = root.createDiv({ cls: "bob-page-header" });
+  _renderPageHeader(root2, title, subtitle, actions, options = {}) {
+    const head = root2.createDiv({ cls: "bob-page-header" });
     const left = head.createDiv({ cls: "bob-page-header-left" });
     const titleRow = left.createDiv({ cls: "bob-page-title-row" });
     titleRow.createDiv({ cls: "bob-page-title", text: title });
@@ -31533,35 +32349,35 @@ var BobAppView = class extends obsidian19.ItemView {
     return head;
   }
   _configuredHeaderActionCount(surfaceId) {
-    return configuredSurfaceActions(surfaceId).filter((action) => this._isConfiguredHeaderActionRenderable(action)).length;
+    return configuredSurfaceActions(surfaceId).filter((action2) => this._isConfiguredHeaderActionRenderable(action2)).length;
   }
-  _isConfiguredHeaderActionRenderable(action) {
-    if (!action || typeof action !== "object") return false;
-    if (action.entityKey) return workspaceHasEntity(action.entityKey) && !!ENTITIES[action.entityKey]?.label;
-    const actionId = String(action.action || "").trim();
-    const route = String(action.route || "").trim();
+  _isConfiguredHeaderActionRenderable(action2) {
+    if (!action2 || typeof action2 !== "object") return false;
+    if (action2.entityKey) return workspaceHasEntity(action2.entityKey) && !!ENTITIES[action2.entityKey]?.label;
+    const actionId = String(action2.action || "").trim();
+    const route = String(action2.route || "").trim();
     return actionId === "quick-capture" || actionId === "today-task" || !!(route && SURFACE_BY_ID[route]);
   }
   _renderConfiguredHeaderActions(container, surfaceId) {
     let rendered = 0;
-    configuredSurfaceActions(surfaceId).forEach((action) => {
-      if (!this._isConfiguredHeaderActionRenderable(action)) return;
-      if (action.entityKey) {
-        const def = ENTITIES[action.entityKey];
+    configuredSurfaceActions(surfaceId).forEach((action2) => {
+      if (!this._isConfiguredHeaderActionRenderable(action2)) return;
+      if (action2.entityKey) {
+        const def = ENTITIES[action2.entityKey];
         const btn2 = container.createEl("button", {
-          cls: `bob-btn${action.primary ? " primary" : ""}`,
-          text: action.label || `+ ${def.label}`
+          cls: `bob-btn${action2.primary ? " primary" : ""}`,
+          text: action2.label || `+ ${def.label}`
         });
-        btn2.addEventListener("click", () => this._createEntityFromPrompt(action.entityKey));
+        btn2.addEventListener("click", () => this._createEntityFromPrompt(action2.entityKey));
         rendered++;
         return;
       }
-      const actionId = String(action.action || "").trim();
-      const route = String(action.route || "").trim();
-      const label = action.label || (actionId === "quick-capture" ? "+ Inbox" : actionId === "today-task" ? "+ Task" : route && SURFACE_BY_ID[route] ? SURFACE_BY_ID[route].label : "");
+      const actionId = String(action2.action || "").trim();
+      const route = String(action2.route || "").trim();
+      const label = action2.label || (actionId === "quick-capture" ? "+ Inbox" : actionId === "today-task" ? "+ Task" : route && SURFACE_BY_ID[route] ? SURFACE_BY_ID[route].label : "");
       if (!label) return;
       const btn = container.createEl("button", {
-        cls: `bob-btn${action.primary ? " primary" : ""}`,
+        cls: `bob-btn${action2.primary ? " primary" : ""}`,
         text: label
       });
       btn.addEventListener("click", () => {
@@ -31627,11 +32443,11 @@ var BobAppView = class extends obsidian19.ItemView {
     await leaf.openFile(baseFile, viewName ? { eState: { subpath: `#${viewName}` } } : {});
     this.app.workspace.setActiveLeaf(leaf, { focus: true });
   }
-  _renderExternalBaseView(root, entityKey) {
+  _renderExternalBaseView(root2, entityKey) {
     const def = ENTITIES[entityKey];
     const external = def?.externalBaseView;
     if (!external) return false;
-    const wrap = root.createDiv({ cls: "bob-external-base-view" });
+    const wrap = root2.createDiv({ cls: "bob-external-base-view" });
     const body = wrap.createDiv({ cls: "bob-external-base-view-body" });
     const file = external.basePath ? this.app.vault.getAbstractFileByPath(external.basePath) : null;
     if (file instanceof obsidian19.TFile) {
@@ -31652,14 +32468,14 @@ var BobAppView = class extends obsidian19.ItemView {
     }
     return true;
   }
-  _renderUnsupportedBaseFilters(root, def) {
+  _renderUnsupportedBaseFilters(root2, def) {
     const unsupported = def?.unsupportedBaseFilters || [];
     if (!unsupported.length) return;
-    const details = root.createEl("details", { cls: "bob-base-filter-warnings" });
+    const details = root2.createEl("details", { cls: "bob-base-filter-warnings" });
     details.createEl("summary", { text: `${unsupported.length} Base filter${unsupported.length === 1 ? "" : "s"} not applied` });
-    const list = details.createEl("ul");
+    const list3 = details.createEl("ul");
     unsupported.forEach((filter) => {
-      list.createEl("li").createEl("code", { text: filter });
+      list3.createEl("li").createEl("code", { text: filter });
     });
   }
   _groupEntitiesForView(entities, def) {
@@ -31682,10 +32498,10 @@ var BobAppView = class extends obsidian19.ItemView {
     if (groupBy.direction === "DESC") sorted.reverse();
     return sorted;
   }
-  _renderEntityTable(root, entities, entityKey, cols) {
+  _renderEntityTable(root2, entities, entityKey, cols) {
     const def = ENTITIES[entityKey];
     const selected = /* @__PURE__ */ new Set();
-    const bulkBar = root.createDiv({ cls: "bob-bulk-bar bob-bulk-bar-hidden" });
+    const bulkBar = root2.createDiv({ cls: "bob-bulk-bar bob-bulk-bar-hidden" });
     const bulkCount = bulkBar.createSpan({ cls: "bob-bulk-count" });
     const bulkDelete = bulkBar.createEl("button", { cls: "bob-btn bob-btn-danger", text: "Delete selected" });
     bulkDelete.addEventListener("click", async () => {
@@ -31783,7 +32599,7 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       };
       setTimeout(() => document.addEventListener("click", onDocClick), 0);
     };
-    const tableWrap = root.createDiv({ cls: "bob-table-wrap" });
+    const tableWrap = root2.createDiv({ cls: "bob-table-wrap" });
     const table = tableWrap.createEl("table", { cls: "bob-table" });
     const thead = table.createEl("thead");
     const trh = thead.createEl("tr");
@@ -31837,6 +32653,17 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       }
       shown.forEach((e) => {
         const tr = tbody.createEl("tr", { cls: "bob-row" });
+        if (entityKey === "task") tr.addEventListener("contextmenu", async (event) => {
+          if (!this.canDelegate(e.file) || event.target.closest("input, textarea, select")) return;
+          event.preventDefault();
+          if (!await delegationReady(this.app, entityFolder("task"))) {
+            new obsidian19.Notice("Check the TaskNotes folder and queue connection in Planner settings.");
+            return;
+          }
+          const menu = new obsidian19.Menu();
+          menu.addItem((item) => item.setTitle("Delegate to AI agent\u2026").setIcon("list-checks").onClick(() => newAssignment(this.app, e.file.basename)));
+          menu.showAtMouseEvent(event);
+        });
         tr.addEventListener("dblclick", () => {
           tr.querySelectorAll("td").forEach((cell) => {
             clearTimeout(cell._bobEditTimer);
@@ -32085,14 +32912,14 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       return surface?.placement !== "navigation";
     });
   }
-  async renderEntityTabs(root, parentId, defaultEntityKey, opts = {}) {
+  async renderEntityTabs(root2, parentId, defaultEntityKey, opts = {}) {
     const tabs = this._tabsForParent(parentId);
     const state = this._secondaryTabState || (this._secondaryTabState = {});
     const current = state[parentId] || defaultEntityKey;
     const activeTab = tabs.find((tab) => tab.entityKey === current || tab.route === current) || tabs[0];
     const activeKey = activeTab?.entityKey || activeTab?.route || defaultEntityKey;
     state[parentId] = activeKey;
-    const tabWrap = root.createDiv({ cls: "bob-secondary-tabs" });
+    const tabWrap = root2.createDiv({ cls: "bob-secondary-tabs" });
     tabs.forEach((tab) => {
       const key = tab.entityKey || tab.route;
       const btn = tabWrap.createEl("button", {
@@ -32104,15 +32931,15 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
         await this.render();
       });
     });
-    if (activeTab?.route) return this._renderSecondaryRoute(root, activeTab.route, opts);
-    return this.renderEntityList(root, activeTab?.entityKey || defaultEntityKey, opts);
+    if (activeTab?.route) return this._renderSecondaryRoute(root2, activeTab.route, opts);
+    return this.renderEntityList(root2, activeTab?.entityKey || defaultEntityKey, opts);
   }
-  async _renderSecondaryRoute(root, route, opts = {}) {
+  async _renderSecondaryRoute(root2, route, opts = {}) {
     if (configuredDashboardDefinition(route) || OVERVIEW_DASHBOARD_ROUTES.has(route)) {
-      return this.renderConfigDashboard(route, root, opts);
+      return this.renderConfigDashboard(route, root2, opts);
     }
-    if (route === "prm.analytics") return this.renderPRMAnalytics(root);
-    return this.renderComingSoon(root, { label: route, icon: "layout-dashboard", desc: "Workspace overview." });
+    if (route === "prm.analytics") return this.renderPRMAnalytics(root2);
+    return this.renderComingSoon(root2, { label: route, icon: "layout-dashboard", desc: "Workspace overview." });
   }
   _clientWorkOptions() {
     const seen = /* @__PURE__ */ new Set();
@@ -32166,11 +32993,11 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
     const wrap = container.createDiv({ cls: "bob-client-work-filter" });
     const clientSelect = wrap.createEl("select", { cls: "dropdown bob-client-work-client-select" });
     clientSelect.createEl("option", { value: "", text: "All clients" });
-    const clients = precomputed ? precomputed.clients : this._clientWorkOptions();
-    clients.forEach((client) => {
+    const clients2 = precomputed ? precomputed.clients : this._clientWorkOptions();
+    clients2.forEach((client) => {
       clientSelect.createEl("option", { value: client.id, text: client.label });
     });
-    if (this._clientWorkClientId && !clients.some((client) => client.id === this._clientWorkClientId)) {
+    if (this._clientWorkClientId && !clients2.some((client) => client.id === this._clientWorkClientId)) {
       this._clientWorkClientId = "";
     }
     clientSelect.value = this._clientWorkClientId || "";
@@ -32193,7 +33020,7 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       await this.render();
     });
   }
-  async renderClientWorkWorkspace(root) {
+  async renderClientWorkWorkspace(root2) {
     const clientWorkOptions = { clients: this._clientWorkOptions(), projects: this._clientWorkProjectOptions() };
     if (this._clientWorkClientId && !clientWorkOptions.clients.some((client) => client.id === this._clientWorkClientId)) {
       this._clientWorkClientId = "";
@@ -32206,7 +33033,7 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
     const titleParts = [selectedClientId, selectedProjectId].filter(Boolean);
     const firstTab = this._tabsForParent("client-work.overview")[0];
     const defaultTab = firstTab ? firstTab.entityKey || firstTab.route : "client-work.dashboard";
-    return this.renderEntityTabs(root, "client-work.overview", defaultTab, {
+    return this.renderEntityTabs(root2, "client-work.overview", defaultTab, {
       filter: (entity) => this._entityMatchesClient(entity, selectedClientId) && this._entityMatchesProject(entity, selectedProjectId),
       forceInternal: true,
       titleSuffix: titleParts.length ? ` \xB7 ${titleParts.join(" \xB7 ")}` : "",
@@ -32332,15 +33159,15 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       }
     });
   }
-  async renderConfigDashboard(surfaceId, root, opts = {}) {
+  async renderConfigDashboard(surfaceId, root2, opts = {}) {
     const dashboardRenderSeq = this._renderSeq;
     const config = opts.config || resolveSurfaceConfig(surfaceId);
     if (!config) {
       const surface = SURFACE_BY_ID[surfaceId] || {};
       if (!opts.skipHeader) {
-        this._renderPageHeader(root, surface.label || surfaceId || "Dashboard", surfaceId === "home" ? "Welcome to your vault workspace" : "No dashboard configuration found");
+        this._renderPageHeader(root2, surface.label || surfaceId || "Dashboard", surfaceId === "home" ? "Welcome to your vault workspace" : "No dashboard configuration found");
       }
-      const card = root.createDiv({ cls: "bob-dash-card" });
+      const card = root2.createDiv({ cls: "bob-dash-card" });
       const body = card.createDiv({ cls: "bob-dash-card-body" });
       if (surfaceId === "home") {
         const welcome = body.createDiv({ cls: "bob-empty-state" });
@@ -32359,8 +33186,8 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       }
       return;
     }
-    root.toggleClass("bob-report", config.kind === "report" || String(surfaceId || "").startsWith("reports."));
-    root.toggleClass("bob-planner", config.kind === "planner" || String(surfaceId || "").startsWith("planner."));
+    root2.toggleClass("bob-report", config.kind === "report" || String(surfaceId || "").startsWith("reports."));
+    root2.toggleClass("bob-planner", config.kind === "planner" || String(surfaceId || "").startsWith("planner."));
     const dashboardWarnings = [];
     const widgetCache = /* @__PURE__ */ new Map();
     const dashboardState = this._dashboardStateFor(surfaceId);
@@ -32414,7 +33241,7 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
     const titleSuffix = config.contextFilter === "client-work" ? [this._clientWorkClientId, this._clientWorkProjectId].filter(Boolean).join(" \xB7 ") : "";
     if (!opts.skipHeader) {
       this._renderPageHeader(
-        root,
+        root2,
         config.title + (titleSuffix ? ` \xB7 ${titleSuffix}` : ""),
         config.subtitle,
         (r, ctx) => {
@@ -32445,7 +33272,7 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       );
     }
     if (Array.isArray(config.controls) && config.controls.length) {
-      const controlsSection = root.createDiv({ cls: "bob-dash-filter-group" });
+      const controlsSection = root2.createDiv({ cls: "bob-dash-filter-group" });
       const controlsHead = controlsSection.createDiv({ cls: "bob-dash-filter-group-head" });
       controlsHead.createDiv({ cls: "bob-dash-card-title", text: "FILTERS" });
       controlsHead.createDiv({ cls: "bob-dash-filter-group-note", text: "All filters are combined with AND." });
@@ -32511,12 +33338,12 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
         const display = formatStatValue(value, { metric, format: s.format, fieldType });
         return { label: s.label, value: display, sub, accent: s.accent, mode: s.mode };
       }));
-      this._dashboardStats(root, statItems);
+      this._dashboardStats(root2, statItems);
     }
     await prewarmLayout;
     if (this._renderSeq !== dashboardRenderSeq) return;
     for (const row of config.layout || []) {
-      const cols = root.createDiv({ cls: "bob-dash-cols" });
+      const cols = root2.createDiv({ cls: "bob-dash-cols" });
       for (const colDef of row) {
         const col = cols.createDiv({ cls: "bob-dash-col" });
         for (const card of Array.isArray(colDef) ? colDef : [colDef]) {
@@ -32530,21 +33357,21 @@ ${filesToDelete.length} ${filesToDelete.length === 1 ? def.label.toLowerCase() :
       const resolvedConditions = await Promise.all((cr.condition?.entities || []).map((key) => getWidgetEntities(null, key)));
       const hasData = resolvedConditions.some((resolved) => resolved.entities.length > 0);
       if (!hasData) continue;
-      const extra = root.createDiv({ cls: "bob-dash-cols" });
+      const extra = root2.createDiv({ cls: "bob-dash-cols" });
       for (const card of cr.cards) {
         if (this._renderSeq !== dashboardRenderSeq) return;
         await this._renderConfigCard(extra.createDiv({ cls: "bob-dash-col" }), card, getWidgetEntities, dashboardContext, surfaceId);
       }
     }
     if (dashboardWarnings.length) {
-      const details = root.createEl("details", { cls: "bob-base-filter-warnings" });
+      const details = root2.createEl("details", { cls: "bob-base-filter-warnings" });
       details.createEl("summary", { text: `${dashboardWarnings.length} dashboard warning${dashboardWarnings.length === 1 ? "" : "s"}` });
-      const list = details.createEl("ul");
+      const list3 = details.createEl("ul");
       dashboardWarnings.forEach((warning) => {
-        list.createEl("li").createEl("code", { text: warning });
+        list3.createEl("li").createEl("code", { text: warning });
       });
     }
-    if (config.legend === "finance-statements") this._renderFinanceStatementLegend(root);
+    if (config.legend === "finance-statements") this._renderFinanceStatementLegend(root2);
   }
   async _renderConfigCard(col, card, getWidgetEntities, dashboardContext = {}, surfaceId = "") {
     try {
@@ -32712,8 +33539,8 @@ ${config.subtitle}`);
             continue;
           }
           if (card.kind === "actions") {
-            (Array.isArray(card.actions) ? card.actions : []).map((action) => this._normalizeActionSpec(action)).filter(Boolean).forEach((action) => {
-              lines.push(`- ${action.label}${action.surface ? ` -> surface \`${action.surface}\`` : ""}${action.command ? ` -> command \`${action.command}\`` : ""}${action.entityKey ? ` -> create \`${action.entityKey}\`` : ""}`);
+            (Array.isArray(card.actions) ? card.actions : []).map((action2) => this._normalizeActionSpec(action2)).filter(Boolean).forEach((action2) => {
+              lines.push(`- ${action2.label}${action2.surface ? ` -> surface \`${action2.surface}\`` : ""}${action2.command ? ` -> command \`${action2.command}\`` : ""}${action2.entityKey ? ` -> create \`${action2.entityKey}\`` : ""}`);
             });
             continue;
           }
@@ -33031,9 +33858,9 @@ ${snippet}` : "- No markdown content");
     const summary = basePath ? await readBaseSummary(this.app, this.app.vault.getAbstractFileByPath(basePath)).catch(() => null) : null;
     return { baseDef: typeof specBase === "object" ? specBase : {}, entityKey, basePath, viewName, label, description, entityDef, summary };
   }
-  async _renderBaseLinkWidget(root, card, getWidgetEntities) {
+  async _renderBaseLinkWidget(root2, card, getWidgetEntities) {
     const { entityKey, basePath, viewName, label, description, entityDef, summary } = await this._resolveBaseWidgetTarget(card);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-base-link-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-base-link-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "base-link" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: label });
@@ -33085,7 +33912,7 @@ ${snippet}` : "- No markdown content");
       });
     }
   }
-  async _renderBaseEmbedWidget(root, card, getWidgetEntities) {
+  async _renderBaseEmbedWidget(root2, card, getWidgetEntities) {
     const { entityKey, basePath, viewName, label, description, entityDef, summary } = await this._resolveBaseWidgetTarget(card);
     const entitySource = entityKey ? await getWidgetEntities(this._widgetSourceSpec(card, entityKey), entityKey).catch(() => null) : null;
     const entities = entitySource?.entities || [];
@@ -33093,7 +33920,7 @@ ${snippet}` : "- No markdown content");
     const metaFields = Array.isArray(card.metaFields) && card.metaFields.length ? card.metaFields : [String(card.groupBy || card.field || "").trim(), "status", "date", "value"].filter(Boolean);
     const limit = Math.max(1, Number(card.limit || 5) || 5);
     const preview = entities.slice(0, limit);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-base-embed-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-base-embed-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "base-embed" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: label });
@@ -33134,9 +33961,9 @@ ${snippet}` : "- No markdown content");
       body.createDiv({ cls: "bob-empty", text: entitySource ? "No rows matched this Base/view." : "No rows available for preview." });
       return;
     }
-    const list = body.createDiv({ cls: "bob-home-list bob-base-embed-list" });
+    const list3 = body.createDiv({ cls: "bob-home-list bob-base-embed-list" });
     preview.forEach((entity) => {
-      const row = list.createDiv({ cls: "bob-home-row bob-base-embed-row" });
+      const row = list3.createDiv({ cls: "bob-home-row bob-base-embed-row" });
       const title = titleFields.map((field) => String(entityValue(entity, field, entityDef) || "").trim()).find(Boolean) || entity.basename;
       const metaBits = metaFields.map((field) => fmtValue(entityValue(entity, field, entityDef), entityDef?.fields?.find((f) => f.key === field)?.type)).filter(Boolean);
       row.createDiv({ cls: "bob-home-row-date", text: entity.file?.basename || "" });
@@ -33157,19 +33984,19 @@ ${snippet}` : "- No markdown content");
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? n : 360;
   }
-  async _renderBaseViewWidget(root, card, getWidgetEntities) {
+  async _renderBaseViewWidget(root2, card, getWidgetEntities) {
     const target = await this._resolveBaseWidgetTarget(card);
     const { basePath, viewName, label } = target;
     if (!basePath) {
-      await this._renderBaseViewFallback(root, card, getWidgetEntities, "No Base file configured");
+      await this._renderBaseViewFallback(root2, card, getWidgetEntities, "No Base file configured");
       return;
     }
     const file = this.app.vault.getAbstractFileByPath(basePath);
     if (!(file instanceof obsidian19.TFile)) {
-      await this._renderBaseViewFallback(root, card, getWidgetEntities, `Base file not found: ${basePath}`);
+      await this._renderBaseViewFallback(root2, card, getWidgetEntities, `Base file not found: ${basePath}`);
       return;
     }
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-base-view-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-base-view-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "base-view" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: label || card.title || "Base view" });
@@ -33239,17 +34066,17 @@ ${snippet}` : "- No markdown content");
     if (text === md || text === linktext || text === basePathOnly) return false;
     return true;
   }
-  async _renderBaseViewFallback(root, card, getWidgetEntities, reason) {
+  async _renderBaseViewFallback(root2, card, getWidgetEntities, reason) {
     const mode = String(card.fallback || "preview").trim().toLowerCase();
     if (mode === "preview") {
-      await this._renderBaseEmbedWidget(root, card, getWidgetEntities);
+      await this._renderBaseEmbedWidget(root2, card, getWidgetEntities);
       return;
     }
     if (mode === "link") {
-      await this._renderBaseLinkWidget(root, card, getWidgetEntities);
+      await this._renderBaseLinkWidget(root2, card, getWidgetEntities);
       return;
     }
-    const fallbackCard = root.createDiv({ cls: "bob-dash-card bob-base-view-card bob-base-view-fallback" });
+    const fallbackCard = root2.createDiv({ cls: "bob-dash-card bob-base-view-card bob-base-view-fallback" });
     this._applyCardTone(fallbackCard, Object.assign({ kind: "base-view" }, card));
     const head = fallbackCard.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: card.title || "Base view" });
@@ -33273,9 +34100,9 @@ ${snippet}` : "- No markdown content");
       const rows = entities.slice(0, Math.max(1, Number(card.limit || 5) || 5));
       body.createDiv({ cls: "bob-soon-desc", text: reason });
       if (rows.length) {
-        const list = body.createDiv({ cls: "bob-base-embed-list bob-base-view-preview-list" });
+        const list3 = body.createDiv({ cls: "bob-base-embed-list bob-base-view-preview-list" });
         rows.forEach((entity) => {
-          const row = list.createDiv({ cls: "bob-base-embed-row" });
+          const row = list3.createDiv({ cls: "bob-base-embed-row" });
           row.createDiv({ cls: "bob-home-row-title", text: entity?.title || entity?.name || entity?.file?.basename || entity?.basename || "Untitled" });
           if (entity?.file) {
             row.classList.add("clickable");
@@ -33315,11 +34142,11 @@ ${snippet}` : "- No markdown content");
     const match = Object.entries(sections).find(([key]) => key.trim().toLowerCase() === normalizedHeading);
     return { text: match ? match[1] : content, sourcePath: file.path };
   }
-  async _renderMarkdownWidget(root, card) {
+  async _renderMarkdownWidget(root2, card) {
     const title = String(card.title || "Note").trim();
     const subtitle = String(card.subtitle || card.description || "").trim();
     const { text, sourcePath } = await this._resolveMarkdownWidgetContent(card);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-markdown-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-markdown-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "markdown" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: title });
@@ -33341,11 +34168,11 @@ ${snippet}` : "- No markdown content");
       target.createEl("pre", { text });
     }
   }
-  _normalizeActionSpec(action) {
-    if (!action) return null;
-    if (typeof action === "string") return { label: action, command: action };
-    if (typeof action !== "object" || Array.isArray(action)) return null;
-    const spec = Object.assign({}, action);
+  _normalizeActionSpec(action2) {
+    if (!action2) return null;
+    if (typeof action2 === "string") return { label: action2, command: action2 };
+    if (typeof action2 !== "object" || Array.isArray(action2)) return null;
+    const spec = Object.assign({}, action2);
     spec.label = String(spec.label || spec.title || spec.text || spec.name || "Action").trim();
     spec.type = String(spec.type || spec.kind || spec.action || "").trim().toLowerCase();
     spec.command = String(spec.command || spec.commandId || spec.cmd || "").trim();
@@ -33355,8 +34182,8 @@ ${snippet}` : "- No markdown content");
     spec.url = String(spec.url || spec.href || "").trim();
     return spec;
   }
-  async _runActionSpec(action) {
-    const spec = this._normalizeActionSpec(action);
+  async _runActionSpec(action2) {
+    const spec = this._normalizeActionSpec(action2);
     if (!spec) return;
     if (spec.type === "surface" || spec.surface) {
       this.setMode(spec.surface);
@@ -33400,9 +34227,9 @@ ${snippet}` : "- No markdown content");
       return;
     }
   }
-  async _renderActionsWidget(root, card) {
+  async _renderActionsWidget(root2, card) {
     const actions = Array.isArray(card.actions) ? card.actions : Array.isArray(card.buttons) ? card.buttons : [];
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-actions-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-actions-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "actions" }, card));
     const title = String(card.title || "").trim();
     if (title) {
@@ -33418,20 +34245,20 @@ ${snippet}` : "- No markdown content");
       bar.createDiv({ cls: "bob-empty", text: "No actions configured." });
       return;
     }
-    actions.map((action) => this._normalizeActionSpec(action)).filter(Boolean).forEach((action) => {
-      const isCreate = !!action.entityKey;
-      const isPrimaryAction = action.type === "quick-capture" || action.type === "today-task" || isCreate || !!action.primary;
+    actions.map((action2) => this._normalizeActionSpec(action2)).filter(Boolean).forEach((action2) => {
+      const isCreate = !!action2.entityKey;
+      const isPrimaryAction = action2.type === "quick-capture" || action2.type === "today-task" || isCreate || !!action2.primary;
       const btn = bar.createEl("button", {
-        cls: `bob-btn${isPrimaryAction ? " primary" : ""}${action.danger ? " bob-btn-danger" : ""}`,
-        text: action.entityKey ? `+ New ${ENTITIES[action.entityKey]?.label || action.entityKey}` : action.type === "quick-capture" ? "+ Capture" : action.label
+        cls: `bob-btn${isPrimaryAction ? " primary" : ""}${action2.danger ? " bob-btn-danger" : ""}`,
+        text: action2.entityKey ? `+ New ${ENTITIES[action2.entityKey]?.label || action2.entityKey}` : action2.type === "quick-capture" ? "+ Capture" : action2.label
       });
-      if (action.description) btn.title = action.description;
+      if (action2.description) btn.title = action2.description;
       btn.addEventListener("click", async () => {
-        await this._runActionSpec(action);
+        await this._runActionSpec(action2);
       });
     });
   }
-  async _renderSelectorWidget(root, card, getWidgetEntities) {
+  async _renderSelectorWidget(root2, card, getWidgetEntities) {
     const surfaceId = this.mode;
     const state = this._dashboardStateFor(surfaceId);
     const key = String(card.key || card.name || card.field || card.entity || "").trim();
@@ -33439,13 +34266,13 @@ ${snippet}` : "- No markdown content");
     const filterKey = `${key}Filter`;
     const dateRangeMode = String(card.mode || card.type || "").trim().toLowerCase() === "date-range";
     if (!key) {
-      const cardEl2 = root.createDiv({ cls: "bob-dash-card bob-selector-card" });
+      const cardEl2 = root2.createDiv({ cls: "bob-dash-card bob-selector-card" });
       this._applyCardTone(cardEl2, Object.assign({ kind: "selector" }, card));
       const body2 = cardEl2.createDiv({ cls: "bob-dash-card-body" });
       body2.createDiv({ cls: "bob-empty", text: "Selector needs a key." });
       return;
     }
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-selector-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-selector-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "selector" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: label });
@@ -33537,7 +34364,7 @@ ${snippet}` : "- No markdown content");
     hint.createSpan({ text: `${key}: ` });
     hint.createSpan({ cls: "bob-selector-current", text: select.value || allLabel });
   }
-  async _renderDateRangeWidget(root, card) {
+  async _renderDateRangeWidget(root2, card) {
     const surfaceId = this.mode;
     const state = this._dashboardStateFor(surfaceId);
     const key = String(card.key || card.name || card.field || "dateRange").trim();
@@ -33548,7 +34375,7 @@ ${snippet}` : "- No markdown content");
     const endKey = `${key}End`;
     const presetKey = `${key}Preset`;
     const current = String(state[presetKey] || card.default || "this-month").trim() || "this-month";
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-selector-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-selector-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "date-range" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: label });
@@ -33717,9 +34544,9 @@ ${snippet}` : "- No markdown content");
     const display = Math.round(resolved.value * 10) / 10;
     return `${Number.isInteger(display) ? String(display) : display.toFixed(1)}${resolved.suffix}`;
   }
-  async _renderGaugeWidget(root, card, getWidgetEntities) {
+  async _renderGaugeWidget(root2, card, getWidgetEntities) {
     const resolved = await this._resolveScalarWidgetValue(card, getWidgetEntities);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-gauge-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-gauge-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "gauge" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "Gauge").trim() });
@@ -33737,9 +34564,9 @@ ${snippet}` : "- No markdown content");
     center.createDiv({ cls: "bob-gauge-label", text: String(card.caption || resolved.label || "score").trim() });
     if (resolved.sub) body.createDiv({ cls: "bob-gauge-sub", text: resolved.sub });
   }
-  async _renderProgressWidget(root, card, getWidgetEntities) {
+  async _renderProgressWidget(root2, card, getWidgetEntities) {
     const resolved = await this._resolveScalarWidgetValue(card, getWidgetEntities);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-progress-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-progress-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "progress" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "Progress").trim() });
@@ -33826,12 +34653,12 @@ ${snippet}` : "- No markdown content");
     });
     return [...buckets.values()];
   }
-  async _renderHeatmapWidget(root, card, getWidgetEntities) {
+  async _renderHeatmapWidget(root2, card, getWidgetEntities) {
     const buckets = await this._resolveHeatmapBuckets(card, getWidgetEntities);
     const max = Math.max(1, ...buckets.map((bucket) => bucket.value));
     const total = buckets.reduce((sum, bucket) => sum + bucket.value, 0);
     const columns = Math.max(7, Math.min(53, Number(card.columns || Math.ceil(buckets.length / 7)) || 7));
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-heatmap-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-heatmap-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "heatmap" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "Heatmap").trim() });
@@ -33856,7 +34683,7 @@ ${snippet}` : "- No markdown content");
     footer.createSpan({ text: `${buckets.length} days` });
     footer.createSpan({ text: `Peak ${Math.round(max * 10) / 10}` });
   }
-  async _renderKanbanWidget(root, card, getWidgetEntities, surfaceId = "") {
+  async _renderKanbanWidget(root2, card, getWidgetEntities, surfaceId = "") {
     const resolved = await getWidgetEntities(this._widgetSourceSpec(card, card.entity), card.entity);
     const def = resolved.def || ENTITIES[resolved.entityKey || card.entity];
     const entities = resolved.entities || [];
@@ -33922,7 +34749,7 @@ ${snippet}` : "- No markdown content");
       }
       return sorted;
     };
-    const board = root.createDiv({ cls: "bob-kanban-board" });
+    const board = root2.createDiv({ cls: "bob-kanban-board" });
     const isMobile = !!(obsidian19.Platform && obsidian19.Platform.isMobile);
     let activeDragPath = null;
     groups.forEach((group) => {
@@ -33976,7 +34803,7 @@ ${snippet}` : "- No markdown content");
       if (group.description) {
         col.createDiv({ cls: "bob-kanban-col-description", text: group.description });
       }
-      const list = col.createDiv({ cls: "bob-kanban-col-list" });
+      const list3 = col.createDiv({ cls: "bob-kanban-col-list" });
       const onDropEntity = async (filePath) => {
         if (!filePath || !groupBy) return;
         try {
@@ -34043,11 +34870,11 @@ ${snippet}` : "- No markdown content");
         await onDropEntity(filePath);
       });
       if (!items.length) {
-        list.createDiv({ cls: "bob-empty", text: group.empty || "\u2014" });
+        list3.createDiv({ cls: "bob-empty", text: group.empty || "\u2014" });
         return;
       }
       sortEntities(items).forEach((entity) => {
-        const cardEl = list.createDiv({ cls: "bob-kanban-card" });
+        const cardEl = list3.createDiv({ cls: "bob-kanban-card" });
         cardEl.dataset.path = entity.file.path;
         const title = titleFields.map((field) => String(entityValue(entity, field, def) || "").trim()).find(Boolean) || entityPrimaryValue(entity, def) || entity.basename;
         cardEl.createDiv({ cls: "bob-kanban-card-title", text: title });
@@ -34088,9 +34915,9 @@ ${snippet}` : "- No markdown content");
       });
     });
   }
-  async _renderListWidget(root, card, getWidgetEntities) {
+  async _renderListWidget(root2, card, getWidgetEntities) {
     const rows = await this._resolveCardRows(card, getWidgetEntities);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-list-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-list-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "list" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "List").trim() });
@@ -34102,9 +34929,9 @@ ${snippet}` : "- No markdown content");
       body.createDiv({ cls: "bob-empty", text: String(card.empty || "No rows").trim() });
       return;
     }
-    const list = body.createDiv({ cls: "bob-home-list bob-list-widget" });
+    const list3 = body.createDiv({ cls: "bob-home-list bob-list-widget" });
     rows.slice(0, Math.max(1, Number(card.limit || 6) || 6)).forEach((row) => {
-      const item = list.createDiv({ cls: "bob-home-row bob-list-row" });
+      const item = list3.createDiv({ cls: "bob-home-row bob-list-row" });
       const main = item.createDiv({ cls: "bob-home-row-main" });
       main.createDiv({ cls: "bob-home-row-title", text: row.title || "Untitled" });
       if (row.meta) main.createDiv({ cls: "bob-home-row-meta", text: row.meta });
@@ -34143,9 +34970,9 @@ ${snippet}` : "- No markdown content");
   // writes back. TaskNote-record rows (entity/base sources) toggle frontmatter
   // status via toggleTaskNoteStatus; built-in daily-note rows (no file) are shown
   // read-only for now (write-back for those is Phase 2).
-  async _renderTaskListWidget(root, card, getWidgetEntities) {
+  async _renderTaskListWidget(root2, card, getWidgetEntities) {
     const rows = await this._resolveCardRows(card, getWidgetEntities);
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-list-card bob-task-list-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-list-card bob-task-list-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "task-list" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "Tasks").trim() });
@@ -34157,13 +34984,13 @@ ${snippet}` : "- No markdown content");
       body.createDiv({ cls: "bob-empty", text: String(card.empty || "No tasks").trim() });
       return;
     }
-    const list = body.createDiv({ cls: "bob-home-list bob-task-list-widget" });
+    const list3 = body.createDiv({ cls: "bob-home-list bob-task-list-widget" });
     rows.slice(0, Math.max(1, Number(card.limit || 12) || 12)).forEach((row) => {
       const file = row.file || null;
       const fm = file ? this.app.metadataCache.getFileCache(file)?.frontmatter || {} : {};
       const dailyIdx = typeof row.taskIndex === "number" ? row.taskIndex : null;
       const done = file ? String(fm.status || "").trim().toLowerCase() === "done" : !!row.done;
-      const item = list.createDiv({ cls: "bob-task-row bob-dash-task-row" + (done ? " done" : "") });
+      const item = list3.createDiv({ cls: "bob-task-row bob-dash-task-row" + (done ? " done" : "") });
       const cb = item.createEl("input", { type: "checkbox" });
       cb.checked = done;
       if (file) {
@@ -34217,8 +35044,8 @@ ${snippet}` : "- No markdown content");
     await this.app.vault.modify(file, replaceSection(content, this.plugin.settings.tasksHeading, newTasks.join("\n")));
   }
   // Quick-add input: type + Enter appends a task to today's daily note.
-  _renderQuickAddWidget(root, card) {
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-quick-add-card" });
+  _renderQuickAddWidget(root2, card) {
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-quick-add-card" });
     if (card.title || card.label) {
       cardEl.createDiv({ cls: "bob-dash-card-head" }).createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label).trim() });
     }
@@ -34234,9 +35061,9 @@ ${snippet}` : "- No markdown content");
     });
   }
   // Read-only date hero (weekday / day / month / year).
-  _renderDateHeroWidget(root, card) {
+  _renderDateHeroWidget(root2, card) {
     const info = dateInfo(/* @__PURE__ */ new Date());
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-date-hero-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-date-hero-card" });
     cardEl.createDiv({ cls: "bob-eyebrow", text: String(card.eyebrow || info.weekday).toUpperCase() });
     const hero = cardEl.createDiv({ cls: "bob-date-hero" });
     hero.createDiv({ cls: "bob-date-day", text: String(info.day) });
@@ -34245,7 +35072,7 @@ ${snippet}` : "- No markdown content");
     col.createDiv({ cls: "bob-year", text: String(info.year) });
   }
   // Editable note-body section (e.g. the daily-note Journal), saved on blur.
-  async _renderNoteSectionWidget(root, card) {
+  async _renderNoteSectionWidget(root2, card) {
     const heading = String(card.section || card.heading || "").trim() || this.plugin.settings.journalHeading || "## Journal";
     const headingFull = heading.startsWith("#") ? heading : `## ${heading}`;
     const readSection = (content) => {
@@ -34259,7 +35086,7 @@ ${snippet}` : "- No markdown content");
       }
       return out.join("\n").replace(/\s+$/, "");
     };
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-note-section-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-note-section-card" });
     cardEl.createDiv({ cls: "bob-dash-card-head" }).createDiv({ cls: "bob-dash-card-title", text: String(card.title || "Today\u2019s entry").trim() });
     const body = cardEl.createDiv({ cls: "bob-dash-card-body" });
     const path = dailyNotePath(this.plugin.settings);
@@ -34275,7 +35102,7 @@ ${snippet}` : "- No markdown content");
       await this.app.vault.modify(file, replaceSection(content, headingFull, ta.value || ""));
     });
   }
-  async _renderBarChartWidget(root, card, getWidgetEntities) {
+  async _renderBarChartWidget(root2, card, getWidgetEntities) {
     const resolved = await getWidgetEntities(this._widgetSourceSpec(card, card.entity), card.entity);
     const builtInData = resolved.metadata?.builtInData || resolved.metadata?.providerData || null;
     const builtInName = String(resolved.source?.builtIn || "").trim().toLowerCase();
@@ -34346,7 +35173,7 @@ ${snippet}` : "- No markdown content");
       };
     }).sort((a, b) => b.value - a.value).slice(0, limit);
     const max = Math.max(1, ...chartValues.map((entry) => Number(entry.value) || 0));
-    const cardEl = root.createDiv({ cls: "bob-dash-card bob-bar-chart-card" });
+    const cardEl = root2.createDiv({ cls: "bob-dash-card bob-bar-chart-card" });
     this._applyCardTone(cardEl, Object.assign({ kind: "bar-chart" }, card));
     const head = cardEl.createDiv({ cls: "bob-dash-card-head" });
     head.createDiv({ cls: "bob-dash-card-title", text: String(card.title || card.label || "Bar chart").trim() });
@@ -34382,8 +35209,8 @@ ${snippet}` : "- No markdown content");
       }
     });
   }
-  _dashboardStats(root, stats) {
-    const grid = root.createDiv({ cls: "bob-stat-grid" });
+  _dashboardStats(root2, stats) {
+    const grid = root2.createDiv({ cls: "bob-stat-grid" });
     stats.forEach((item) => {
       const card = grid.createDiv({ cls: "bob-stat-card" });
       if (item.accent) card.dataset.accent = item.accent;
@@ -34396,8 +35223,8 @@ ${snippet}` : "- No markdown content");
       }
     });
   }
-  _renderWidgetCatalog(root) {
-    const section = root.createDiv({ cls: "bob-widget-catalog" });
+  _renderWidgetCatalog(root2) {
+    const section = root2.createDiv({ cls: "bob-widget-catalog" });
     section.createDiv({ cls: "bob-section-label-lg", text: "Widget catalog" });
     section.createEl("p", {
       cls: "setting-item-description",
@@ -34426,8 +35253,8 @@ ${snippet}` : "- No markdown content");
       text: "Metric stats, list, bar chart, card lists, merged sources, kanban, Base links, Base previews, markdown, actions and selectors are already config-driven. The remaining work is mostly about richer report composition, stronger Base integration, and any remaining runtime-snapshot-backed sections."
     });
   }
-  _renderDashboardInventory(root) {
-    const section = root.createDiv({ cls: "bob-dashboard-inventory" });
+  _renderDashboardInventory(root2) {
+    const section = root2.createDiv({ cls: "bob-dashboard-inventory" });
     section.createDiv({ cls: "bob-section-label-lg", text: "Built-in dashboard inventory" });
     section.createEl("p", {
       cls: "setting-item-description",
@@ -34487,8 +35314,8 @@ ${snippet}` : "- No markdown content");
       };
     });
   }
-  _renderFinanceStatementLegend(root) {
-    const card = root.createDiv({ cls: "bob-dash-card bob-finance-legend" });
+  _renderFinanceStatementLegend(root2) {
+    const card = root2.createDiv({ cls: "bob-dash-card bob-finance-legend" });
     card.createDiv({ cls: "bob-dash-card-head" }).createDiv({ cls: "bob-dash-card-title", text: "FINANCIAL STATEMENT LEGEND" });
     const body = card.createDiv({ cls: "bob-dash-card-body bob-finance-legend-grid" });
     [
@@ -34505,8 +35332,8 @@ ${snippet}` : "- No markdown content");
       text.createDiv({ cls: "bob-finance-legend-desc", text: desc });
     });
   }
-  async renderExport(root) {
-    this._renderPageHeader(root, "Export", "Export your data to an Excel workbook");
+  async renderExport(root2) {
+    this._renderPageHeader(root2, "Export", "Export your data to an Excel workbook");
     const section = (parent, title, desc) => {
       const s = parent.createDiv({ cls: "bob-data-section" });
       s.createDiv({ cls: "bob-data-section-title", text: title });
@@ -34515,7 +35342,7 @@ ${snippet}` : "- No markdown content");
     };
     const exportGroups = workbookExportGroups();
     const exportSec = section(
-      root,
+      root2,
       "Export to XLSX",
       "Select one or more groups and export to an Excel workbook. Each group becomes a separate sheet."
     );
@@ -34573,7 +35400,7 @@ ${snippet}` : "- No markdown content");
       }
     });
     const tmplSec = section(
-      root,
+      root2,
       "Export import template",
       "Download a pre-filled template file to use as a starting point for importing a specific entity type."
     );
@@ -34591,7 +35418,7 @@ ${snippet}` : "- No markdown content");
       await modal._exportTemplateXLSX();
     });
   }
-  renderImport(root) {
+  renderImport(root2) {
     new BobImportModal(this.app, {}).open();
   }
   // Reusable, toggleable colored help panel. `key` persists open/closed state
@@ -34610,12 +35437,12 @@ ${snippet}` : "- No markdown content");
     }
     toggle.createSpan({ cls: "bob-help-toggle-label", text: title });
     const chevron = toggle.createSpan({ cls: "bob-help-toggle-chevron", text: open ? "\u25BE" : "\u25B8" });
-    const panel = block.createDiv({ cls: "bob-help-panel" });
-    if (!open) panel.style.display = "none";
-    build(panel);
+    const panel2 = block.createDiv({ cls: "bob-help-panel" });
+    if (!open) panel2.style.display = "none";
+    build(panel2);
     toggle.addEventListener("click", () => {
-      const nowOpen = panel.style.display === "none";
-      panel.style.display = nowOpen ? "" : "none";
+      const nowOpen = panel2.style.display === "none";
+      panel2.style.display = nowOpen ? "" : "none";
       toggle.toggleClass("is-open", nowOpen);
       chevron.setText(nowOpen ? "\u25BE" : "\u25B8");
       if (nowOpen) this._openHelpPanels.add(key);
@@ -34643,19 +35470,19 @@ ${snippet}` : "- No markdown content");
       }
     });
   }
-  async renderDashboardEditor(root) {
+  async renderDashboardEditor(root2) {
     if (this.plugin.pendingDesignerSurface) {
       this._dashEditorSurfaceId = this.plugin.pendingDesignerSurface;
       this.plugin.pendingDesignerSurface = null;
     }
-    this._renderPageHeader(root, "Surface Designer", "Customize dashboards, reports and widgets");
-    this._renderHelpTopic(root, "designer-overview");
+    this._renderPageHeader(root2, "Surface Designer", "Customize dashboards, reports and widgets");
+    this._renderHelpTopic(root2, "designer-overview");
     const builtinIds = Object.keys(builtinDashboardDefaults());
     const builtinPlannerIds = Object.keys(WORKSPACE_CONFIG.planner || {});
     const workspaceDashIds = Object.keys(WORKSPACE_CONFIG.dashboards || {});
     const customOnlyIds = workspaceDashIds.filter((id) => !builtinIds.includes(id) && !builtinPlannerIds.includes(id));
     const allIds = [...builtinIds, ...builtinPlannerIds, ...customOnlyIds];
-    const toolbar = root.createDiv({ cls: "bob-de-toolbar" });
+    const toolbar = root2.createDiv({ cls: "bob-de-toolbar" });
     toolbar.createDiv({ cls: "bob-de-toolbar-label", text: "Dashboard" });
     const sel = toolbar.createEl("select", { cls: "bob-de-select" });
     allIds.forEach((id) => {
@@ -34704,7 +35531,7 @@ ${snippet}` : "- No markdown content");
     if (!this._dashEditorMode) this._dashEditorMode = "visual";
     const visualBtn = modeToggle.createEl("button", { cls: `bob-de-mode-btn${this._dashEditorMode === "visual" ? " active" : ""}`, text: "Visual" });
     const jsonBtn = modeToggle.createEl("button", { cls: `bob-de-mode-btn${this._dashEditorMode === "json" ? " active" : ""}`, text: "JSON" });
-    const split = root.createDiv({ cls: "bob-de-split" });
+    const split = root2.createDiv({ cls: "bob-de-split" });
     const editorPane = split.createDiv({ cls: "bob-de-editor-pane" });
     const previewPane = split.createDiv({ cls: "bob-de-preview-pane" });
     const getConfig = (id) => {
@@ -35577,9 +36404,9 @@ ${snippet}` : "- No markdown content");
       { value: "productivity", label: "productivity" }
     ];
     const currentBuiltInSource = String(source.builtIn || (sourceModeValue === "built-in" ? "home" : "")).trim().toLowerCase();
-    builtInSourceOptions.forEach((choice) => {
-      const opt = sourceProvider.createEl("option", { value: choice.value, text: choice.label });
-      if ((currentBuiltInSource || "home") === choice.value) opt.selected = true;
+    builtInSourceOptions.forEach((choice2) => {
+      const opt = sourceProvider.createEl("option", { value: choice2.value, text: choice2.label });
+      if ((currentBuiltInSource || "home") === choice2.value) opt.selected = true;
     });
     sourceProvider.disabled = !editable || sourceModeValue !== "built-in";
     sourceProvider.addEventListener("change", () => {
@@ -35667,7 +36494,7 @@ ${snippet}` : "- No markdown content");
       const builtIn = String(builtInName || "").trim().toLowerCase();
       const title = String(config.title || card.title || "").trim().toLowerCase();
       const choices = builtInSectionOptions(builtIn);
-      const byLabel = choices.find((choice) => String(choice.label || "").trim().toLowerCase() === title);
+      const byLabel = choices.find((choice2) => String(choice2.label || "").trim().toLowerCase() === title);
       if (byLabel) return byLabel.value;
       const aliases = {
         home: {
@@ -35716,9 +36543,9 @@ ${snippet}` : "- No markdown content");
       sourceSectionRow.style.display = isBuiltIn ? "" : "none";
       sectionSelect.empty();
       if (choices.length) {
-        choices.forEach((choice) => {
-          const opt = sectionSelect.createEl("option", { value: choice.value, text: choice.label });
-          if (choice.value === selectedValue) opt.selected = true;
+        choices.forEach((choice2) => {
+          const opt = sectionSelect.createEl("option", { value: choice2.value, text: choice2.label });
+          if (choice2.value === selectedValue) opt.selected = true;
         });
         sectionSelect.disabled = !editable || !isBuiltIn;
         sectionSelect.style.display = "";
@@ -35857,11 +36684,11 @@ ${snippet}` : "- No markdown content");
     }
   }
   /* ── Generic entity LIST view ───────────── */
-  async renderEntityList(root, entityKey, opts = {}) {
-    root.addClass("bob-list");
+  async renderEntityList(root2, entityKey, opts = {}) {
+    root2.addClass("bob-list");
     const def = ENTITIES[entityKey];
     if (!def) {
-      this.renderComingSoon(root, SURFACE_BY_ID[this.mode]);
+      this.renderComingSoon(root2, SURFACE_BY_ID[this.mode]);
       return;
     }
     const entities = listEntities(this.app, entityKey);
@@ -35869,7 +36696,7 @@ ${snippet}` : "- No markdown content");
     const unsupported = def.unsupportedBaseFilters || [];
     const unsupportedText = unsupported.length ? ` \xB7 ${unsupported.length} Base filter${unsupported.length === 1 ? "" : "s"} not applied` : "";
     const title = `${opts.title || def.plural}${opts.titleSuffix || ""}`;
-    this._renderPageHeader(root, title, `${filtered.length} ${filtered.length === 1 ? def.label.toLowerCase() : def.plural.toLowerCase()} in ${entityFolder(entityKey)}${unsupportedText}`, (right, ctx) => {
+    this._renderPageHeader(root2, title, `${filtered.length} ${filtered.length === 1 ? def.label.toLowerCase() : def.plural.toLowerCase()} in ${entityFolder(entityKey)}${unsupportedText}`, (right, ctx) => {
       if (opts.renderHeaderControls) opts.renderHeaderControls(right, entityKey);
       this._renderEntityViewSelect(right, entityKey);
       const nativeListOfOtherType = !!def.baseView && String(def.baseView.type || "table").toLowerCase() !== "table";
@@ -35886,10 +36713,10 @@ ${snippet}` : "- No markdown content");
         btn.addEventListener("click", () => this._createEntityFromPrompt(entityKey));
       }
     });
-    if (!opts.forceInternal && this._renderExternalBaseView(root, entityKey)) return;
-    this._renderUnsupportedBaseFilters(root, def);
+    if (!opts.forceInternal && this._renderExternalBaseView(root2, entityKey)) return;
+    this._renderUnsupportedBaseFilters(root2, def);
     if (!filtered.length) {
-      const empty = root.createDiv({ cls: "bob-empty-state" });
+      const empty = root2.createDiv({ cls: "bob-empty-state" });
       empty.createDiv({ cls: "bob-empty-state-title", text: `No ${def.plural.toLowerCase()} yet` });
       empty.createDiv({ cls: "bob-empty-state-desc", text: opts.emptyDescription || `Drop a markdown note in ${entityFolder(entityKey)}/ with frontmatter, or hit "+ New" above.` });
       return;
@@ -35898,17 +36725,17 @@ ${snippet}` : "- No markdown content");
     const groups = this._groupEntitiesForView(filtered, def);
     if (groups) {
       groups.forEach(([label, items]) => {
-        root.createDiv({ cls: "bob-section-label-lg", text: `${label} \xB7 ${items.length}` });
-        this._renderEntityTable(root, items, entityKey, cols);
+        root2.createDiv({ cls: "bob-section-label-lg", text: `${label} \xB7 ${items.length}` });
+        this._renderEntityTable(root2, items, entityKey, cols);
       });
     } else {
-      this._renderEntityTable(root, filtered, entityKey, cols);
+      this._renderEntityTable(root2, filtered, entityKey, cols);
     }
   }
   /* ── Entity DETAIL view (in-app form, autosaves to frontmatter) ── */
-  async renderEntityDetail(root, entityKey, file) {
-    if (entityKey === "project") return this.renderProjectDetail(root, file);
-    root.addClass("bob-detail");
+  async renderEntityDetail(root2, entityKey, file) {
+    if (entityKey === "project") return this.renderProjectDetail(root2, file);
+    root2.addClass("bob-detail");
     const def = ENTITIES[entityKey];
     if (!def || !file) {
       this.closeEntityDetail();
@@ -35918,7 +36745,7 @@ ${snippet}` : "- No markdown content");
     const fm = Object.assign({}, cache.frontmatter || {});
     const primaryKey = primaryFieldKey(def);
     const titleVal = primaryKey ? entityValue({ file, frontmatter: fm, basename: file.basename }, primaryKey, def) : file.basename;
-    const head = root.createDiv({ cls: "bob-detail-header" });
+    const head = root2.createDiv({ cls: "bob-detail-header" });
     const headLeft = head.createDiv({ cls: "bob-detail-header-left" });
     const back = headLeft.createEl("button", { cls: "bob-btn bob-detail-back", text: "\u2190 " + def.plural });
     back.addEventListener("click", () => this.closeEntityDetail());
@@ -35927,6 +36754,11 @@ ${snippet}` : "- No markdown content");
     breadcrumb.createSpan({ cls: "bob-detail-title", text: String(titleVal) });
     breadcrumb.createDiv({ cls: "bob-detail-path", text: file.path });
     const headRight = head.createDiv({ cls: "bob-detail-header-right" });
+    if (entityKey === "task" && this.canDelegate(file)) {
+      void delegationReady(this.app, entityFolder("task")).then((ready) => {
+        if (ready && headRight.isConnected) headRight.createEl("button", { cls: "bob-btn", text: "Delegate to AI agent\u2026" }).onclick = () => newAssignment(this.app, file.basename);
+      });
+    }
     const savedBadge = headRight.createSpan({ cls: "bob-detail-saved", text: "" });
     const openNote = headRight.createEl("button", { cls: "bob-btn", text: "Open as note" });
     openNote.addEventListener("click", () => this.app.workspace.openLinkText(file.path, "", false));
@@ -35943,7 +36775,7 @@ ${snippet}` : "- No markdown content");
         new obsidian19.Notice(`Delete failed: ${e.message}`);
       }
     });
-    const form = root.createDiv({ cls: "bob-detail-form" });
+    const form = root2.createDiv({ cls: "bob-detail-form" });
     const saveTimers = /* @__PURE__ */ new Map();
     const pendingValues = /* @__PURE__ */ new Map();
     let disposed = false;
@@ -36039,8 +36871,8 @@ ${snippet}` : "- No markdown content");
         inp.addEventListener("blur", () => writeField(f.key, inp.value));
       }
     });
-    if (entityKey === "partner") await this._renderPartnerPipeline(root, file);
-    const bodyHint = root.createDiv({ cls: "bob-detail-body-hint" });
+    if (entityKey === "partner") await this._renderPartnerPipeline(root2, file);
+    const bodyHint = root2.createDiv({ cls: "bob-detail-body-hint" });
     bodyHint.createDiv({ cls: "bob-eyebrow", text: "NOTE BODY" });
     bodyHint.createDiv({ cls: "bob-detail-body-desc", text: "Brief, milestones, notes and any other markdown lives in the note body." });
     const openBody = bodyHint.createEl("button", { cls: "bob-btn primary", text: "Open as note for full editing" });
@@ -36055,7 +36887,7 @@ ${snippet}` : "- No markdown content");
    * lost stage lists), so the partner page and the cross-partner table cannot
    * report different figures for the same partner.
    */
-  async _renderPartnerPipeline(root, file) {
+  async _renderPartnerPipeline(root2, file) {
     const partnerDef = ENTITIES.partner;
     const dealDef = ENTITIES.deal;
     if (!partnerDef || !dealDef) return;
@@ -36085,8 +36917,8 @@ ${snippet}` : "- No markdown content");
     const registrations = listEntities(this.app, "registration").filter((e) => isOurs(entityValue(e, "partner_ref", ENTITIES.registration)));
     const commissions = listEntities(this.app, "commission").filter((e) => isOurs(entityValue(e, "partner_ref", ENTITIES.commission)));
     const certifications = listEntities(this.app, "certification").filter((e) => isOurs(entityValue(e, "partner_ref", ENTITIES.certification)));
-    root.createDiv({ cls: "bob-section-label-lg", text: "PIPELINE WITH THIS PARTNER" });
-    const grid = root.createDiv({ cls: "bob-stat-grid" });
+    root2.createDiv({ cls: "bob-section-label-lg", text: "PIPELINE WITH THIS PARTNER" });
+    const grid = root2.createDiv({ cls: "bob-stat-grid" });
     const stat = (label, value, sub, accent) => {
       const c = grid.createDiv({ cls: "bob-stat-card" });
       if (accent) c.dataset.accent = accent;
@@ -36136,7 +36968,7 @@ ${snippet}` : "- No markdown content");
       `within ${CERT_WARN_DAYS} days`,
       expiringCerts ? "warn" : "mint"
     );
-    const dealsCard = root.createDiv({ cls: "bob-dash-card" });
+    const dealsCard = root2.createDiv({ cls: "bob-dash-card" });
     const dealsBody = dealsCard.createDiv({ cls: "bob-dash-card-body" });
     if (!deals.length) {
       dealsBody.createDiv({ cls: "bob-empty", text: "No deals attributed to this partner yet." });
@@ -36163,7 +36995,7 @@ ${snippet}` : "- No markdown content");
     }
     const miniRows = (records, def, title, meta) => {
       if (!records.length) return;
-      this._dashCardSection(root, title, records.slice(0, 10).map((e) => ({
+      this._dashCardSection(root2, title, records.slice(0, 10).map((e) => ({
         title: String(entityValue(e, "title", def) || entityValue(e, "name", def) || e.basename),
         meta: meta(e),
         file: e.file
@@ -36194,8 +37026,8 @@ ${snippet}` : "- No markdown content");
     );
   }
   /* ── Project DETAIL view (real PM surface) ─────── */
-  async renderProjectDetail(root, file) {
-    root.addClass("bob-project-detail");
+  async renderProjectDetail(root2, file) {
+    root2.addClass("bob-project-detail");
     const def = ENTITIES.project;
     const cache = this.app.metadataCache.getFileCache(file) || {};
     const fm = Object.assign({}, cache.frontmatter || {});
@@ -36204,7 +37036,7 @@ ${snippet}` : "- No markdown content");
     const titleVal = projectNameFromPath(this.app, file.path) || fm.project_name || fm.name || fm.project || fm[primaryKey] || file.basename;
     const status = String(fm.status || "active");
     const priority = String(fm.priority || "");
-    const head = root.createDiv({ cls: "bob-detail-header" });
+    const head = root2.createDiv({ cls: "bob-detail-header" });
     const headLeft = head.createDiv({ cls: "bob-detail-header-left" });
     const back = headLeft.createEl("button", { cls: "bob-btn bob-detail-back", text: "\u2190 Projects" });
     back.addEventListener("click", () => this.closeEntityDetail());
@@ -36233,7 +37065,7 @@ ${snippet}` : "- No markdown content");
         new obsidian19.Notice(`Delete failed: ${e.message}`);
       }
     });
-    const hero = root.createDiv({ cls: "bob-pd-hero" });
+    const hero = root2.createDiv({ cls: "bob-pd-hero" });
     const pillRow = hero.createDiv({ cls: "bob-pd-pills" });
     const mkSelect = (cls, options, current, onChange) => {
       const wrap = pillRow.createDiv({ cls: `bob-pd-select-wrap ${cls}` });
@@ -36293,7 +37125,7 @@ ${snippet}` : "- No markdown content");
     const bar = progWrap.createDiv({ cls: "bob-proj-progress-bar" });
     const fill = bar.createDiv({ cls: "bob-proj-progress-fill" });
     fill.style.width = `${meta.percent}%`;
-    const cols = root.createDiv({ cls: "bob-pd-cols" });
+    const cols = root2.createDiv({ cls: "bob-pd-cols" });
     const left = cols.createDiv({ cls: "bob-pd-col" });
     const right = cols.createDiv({ cls: "bob-pd-col" });
     this._renderMilestoneSection(left, file, meta.milestones, flashSaved);
@@ -36314,15 +37146,15 @@ ${snippet}` : "- No markdown content");
     const head = card.createDiv({ cls: "bob-pd-card-head" });
     head.createDiv({ cls: "bob-pd-card-title", text: `MILESTONES \xB7 ${milestones.filter((m) => m.done).length}/${milestones.length}` });
     const addBtn = head.createEl("button", { cls: "bob-btn bob-btn-sm", text: "+ Add" });
-    const list = card.createDiv({ cls: "bob-pd-checklist" });
+    const list3 = card.createDiv({ cls: "bob-pd-checklist" });
     const renderRows = (items) => {
-      list.empty();
+      list3.empty();
       if (!items.length) {
-        list.createDiv({ cls: "bob-empty", text: "No milestones yet \u2014 add the first one." });
+        list3.createDiv({ cls: "bob-empty", text: "No milestones yet \u2014 add the first one." });
         return;
       }
       items.forEach((m, idx) => {
-        const wrapper = list.createDiv({ cls: "bob-mile-wrapper" });
+        const wrapper = list3.createDiv({ cls: "bob-mile-wrapper" });
         const row = wrapper.createDiv({ cls: "bob-pd-mile-row" + (m.done ? " done" : "") });
         const cb = row.createEl("input", { type: "checkbox" });
         cb.checked = !!m.done;
@@ -36429,15 +37261,15 @@ ${snippet}` : "- No markdown content");
     const open = tasks.filter((t) => !t.done).length;
     head.createDiv({ cls: "bob-pd-card-title", text: `TASKS \xB7 ${open} open \xB7 ${tasks.length - open} done` });
     const addBtn = head.createEl("button", { cls: "bob-btn bob-btn-sm", text: "+ Add" });
-    const list = card.createDiv({ cls: "bob-pd-checklist" });
+    const list3 = card.createDiv({ cls: "bob-pd-checklist" });
     const renderRows = (items) => {
-      list.empty();
+      list3.empty();
       if (!items.length) {
-        list.createDiv({ cls: "bob-empty", text: "No tasks yet." });
+        list3.createDiv({ cls: "bob-empty", text: "No tasks yet." });
         return;
       }
       items.forEach((t, idx) => {
-        const row = list.createDiv({ cls: "bob-pd-task-row" + (t.done ? " done" : "") });
+        const row = list3.createDiv({ cls: "bob-pd-task-row" + (t.done ? " done" : "") });
         const cb = row.createEl("input", { type: "checkbox" });
         cb.checked = !!t.done;
         cb.addEventListener("change", async () => {
@@ -36539,14 +37371,14 @@ ${snippet}` : "- No markdown content");
     }
   }
   /* ── Projects: rich card grid with milestone progress ─ */
-  async renderProjectsView(root) {
-    root.addClass("bob-projects");
+  async renderProjectsView(root2) {
+    root2.addClass("bob-projects");
     const def = ENTITIES.project;
     const files = listEntityFiles(this.app, "project");
     const projectFolderLabel = ENTITIES.project.folders ? ENTITIES.project.folders.join(", ") : entityFolder("project");
     const unsupported = def.unsupportedBaseFilters || [];
     const unsupportedText = unsupported.length ? ` \xB7 ${unsupported.length} Base filter${unsupported.length === 1 ? "" : "s"} not applied` : "";
-    this._renderPageHeader(root, "Projects", `${files.length} ${files.length === 1 ? "project" : "projects"} in ${projectFolderLabel}${unsupportedText}`, (right, ctx) => {
+    this._renderPageHeader(root2, "Projects", `${files.length} ${files.length === 1 ? "project" : "projects"} in ${projectFolderLabel}${unsupportedText}`, (right, ctx) => {
       this._renderEntityViewSelect(right, "project");
       if (def.externalBaseView) {
         const openBaseBtn = right.createEl("button", { cls: "bob-btn", text: "Open Base" });
@@ -36557,10 +37389,10 @@ ${snippet}` : "- No markdown content");
         btn.addEventListener("click", () => this._createEntityFromPrompt("project"));
       }
     });
-    if (this._renderExternalBaseView(root, "project")) return;
-    this._renderUnsupportedBaseFilters(root, def);
+    if (this._renderExternalBaseView(root2, "project")) return;
+    this._renderUnsupportedBaseFilters(root2, def);
     if (!files.length) {
-      const empty = root.createDiv({ cls: "bob-empty-state" });
+      const empty = root2.createDiv({ cls: "bob-empty-state" });
       empty.createDiv({ cls: "bob-empty-state-title", text: "No projects yet" });
       empty.createDiv({ cls: "bob-empty-state-desc", text: `Hit "+ New Project" \u2014 you'll get a templated note with Brief, Scope, Milestones, Tasks, Risks and Stakeholders sections ready to fill in.` });
       return;
@@ -36581,11 +37413,11 @@ ${snippet}` : "- No markdown content");
     const order = ["active", "on_hold", "backlog", "done", "cancelled"];
     const sectionLabels = { active: "ACTIVE", on_hold: "ON HOLD", backlog: "BACKLOG", done: "DONE", cancelled: "CANCELLED" };
     order.forEach((key) => {
-      const list = groups[key];
-      if (!list.length) return;
-      root.createDiv({ cls: "bob-section-label-lg", text: sectionLabels[key] });
-      const section = root.createDiv({ cls: "bob-proj-grid" });
-      list.forEach((p) => {
+      const list3 = groups[key];
+      if (!list3.length) return;
+      root2.createDiv({ cls: "bob-section-label-lg", text: sectionLabels[key] });
+      const section = root2.createDiv({ cls: "bob-proj-grid" });
+      list3.forEach((p) => {
         const card = section.createDiv({ cls: "bob-proj-card" });
         const head = card.createDiv({ cls: "bob-proj-card-head" });
         const title = head.createEl("a", { cls: "bob-proj-title", text: entityValue(p.entity, "name", def) || p.entity.basename });
@@ -36623,16 +37455,16 @@ ${snippet}` : "- No markdown content");
     });
   }
   /* ── Home / Command Centre ───────────────── */
-  async renderHome(root) {
-    root.addClass("bob-home");
+  async renderHome(root2) {
+    root2.addClass("bob-home");
     const today = /* @__PURE__ */ new Date();
     const dateStr = today.toLocaleDateString(displayLocale(), { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    this._renderPageHeader(root, `${greeting()}.`, dateStr);
-    await this.renderConfigDashboard("home", root, { skipHeader: true });
+    this._renderPageHeader(root2, `${greeting()}.`, dateStr);
+    await this.renderConfigDashboard("home", root2, { skipHeader: true });
   }
   /* ── Inbox (Planner reminders + captures) ── */
-  async renderInbox(root) {
-    root.addClass("bob-inbox");
+  async renderInbox(root2) {
+    root2.addClass("bob-inbox");
     const all = (this.plugin.settings.reminders || []).filter((r) => !r.done);
     all.sort((a, b) => {
       const wa = a.when ? new Date(a.when).getTime() : Infinity;
@@ -36644,14 +37476,14 @@ ${snippet}` : "- No markdown content");
     });
     const buckets = { now: [], today: [], week: [], later: [] };
     all.forEach((r) => buckets[reminderBucket(r.when)].push(r));
-    this._renderPageHeader(root, "Inbox", `${all.length} ${all.length === 1 ? "item" : "items"} \xB7 capture once, surface at the right time`, (right, ctx) => {
+    this._renderPageHeader(root2, "Inbox", `${all.length} ${all.length === 1 ? "item" : "items"} \xB7 capture once, surface at the right time`, (right, ctx) => {
       if (!ctx.hasConfiguredActions) {
         const captureBtn = right.createEl("button", { cls: "bob-btn primary", text: "+ Quick capture" });
         captureBtn.addEventListener("click", () => this.plugin.openQuickCapture());
       }
     });
     if (!all.length) {
-      const empty = root.createDiv({ cls: "bob-empty-state" });
+      const empty = root2.createDiv({ cls: "bob-empty-state" });
       empty.createDiv({ cls: "bob-empty-state-title", text: "Inbox zero" });
       empty.createDiv({ cls: "bob-empty-state-desc", text: "Capture anything with + Quick capture above (or Cmd+Shift+I). Add a time and BOB Workspace will remind you." });
       return;
@@ -36660,13 +37492,13 @@ ${snippet}` : "- No markdown content");
     ["now", "today", "week", "later"].forEach((key) => {
       const items = buckets[key];
       if (!items.length) return;
-      root.createDiv({ cls: "bob-section-label-lg", text: `${sectionLabels[key]} \xB7 ${items.length}` });
-      const list = root.createDiv({ cls: "bob-inbox-list" });
-      items.forEach((r) => this._renderInboxRow(list, r, key));
+      root2.createDiv({ cls: "bob-section-label-lg", text: `${sectionLabels[key]} \xB7 ${items.length}` });
+      const list3 = root2.createDiv({ cls: "bob-inbox-list" });
+      items.forEach((r) => this._renderInboxRow(list3, r, key));
     });
-    await this._renderProjectTasksSection(root);
+    await this._renderProjectTasksSection(root2);
   }
-  async _renderProjectTasksSection(root) {
+  async _renderProjectTasksSection(root2) {
     const projectFiles = listEntityFiles(this.app, "project");
     if (!projectFiles.length) return;
     const groups = [];
@@ -36694,8 +37526,8 @@ ${snippet}` : "- No markdown content");
       });
     }
     if (!totalOpen) return;
-    root.createDiv({ cls: "bob-section-label-lg", text: `PROJECT TASKS \xB7 ${totalOpen} open across ${groups.length} ${groups.length === 1 ? "project" : "projects"}` });
-    const wrap = root.createDiv({ cls: "bob-pt-wrap" });
+    root2.createDiv({ cls: "bob-section-label-lg", text: `PROJECT TASKS \xB7 ${totalOpen} open across ${groups.length} ${groups.length === 1 ? "project" : "projects"}` });
+    const wrap = root2.createDiv({ cls: "bob-pt-wrap" });
     groups.forEach((g) => {
       const card = wrap.createDiv({ cls: "bob-pt-group" });
       const head = card.createDiv({ cls: "bob-pt-group-head" });
@@ -36705,10 +37537,10 @@ ${snippet}` : "- No markdown content");
         this.openEntityDetailFromFile(g.file);
       });
       head.createSpan({ cls: "bob-pt-group-meta", text: `${g.tasks.length} open` });
-      const list = card.createDiv({ cls: "bob-pt-list" });
+      const list3 = card.createDiv({ cls: "bob-pt-list" });
       g.tasks.forEach((t) => {
         const linked = findProjectTaskReminder(this.plugin, g.file.path, t.title);
-        const row = list.createDiv({ cls: "bob-pt-row" });
+        const row = list3.createDiv({ cls: "bob-pt-row" });
         row.createSpan({ cls: "bob-pt-bullet", text: "\u2022" });
         const txt = row.createSpan({ cls: "bob-pt-text", text: t.title });
         if (linked && linked.when) {
@@ -36766,9 +37598,9 @@ ${snippet}` : "- No markdown content");
     if (r.notes) {
       const previewLine = String(r.notes).split("\n").find((l) => l.trim()) || "";
       if (previewLine) {
-        const note = main.createDiv({ cls: "bob-inbox-row-notes" });
-        note.createSpan({ cls: "bob-inbox-row-notes-icon", text: "\u{1F4DD} " });
-        note.appendText(previewLine.length > 120 ? previewLine.slice(0, 117) + "\u2026" : previewLine);
+        const note2 = main.createDiv({ cls: "bob-inbox-row-notes" });
+        note2.createSpan({ cls: "bob-inbox-row-notes-icon", text: "\u{1F4DD} " });
+        note2.appendText(previewLine.length > 120 ? previewLine.slice(0, 117) + "\u2026" : previewLine);
       }
     }
     const openEdit = () => new BobReminderEditModal(this.app, this.plugin, r).open();
@@ -36990,8 +37822,8 @@ ${snippet}` : "- No markdown content");
   }
   /* ── Reports: Productivity (over daily notes) ── */
   /* ── PRM Analytics ──────────────────────── */
-  async renderPRMAnalytics(root) {
-    root.addClass("bob-report");
+  async renderPRMAnalytics(root2) {
+    root2.addClass("bob-report");
     const partnerDef = ENTITIES.partner;
     const dealDef = ENTITIES.deal;
     const partners = listEntities(this.app, "partner");
@@ -37000,8 +37832,8 @@ ${snippet}` : "- No markdown content");
     const sumVal = (arr) => arr.reduce((s, e) => s + dealValue(e), 0);
     const partnerSourced = deals.filter((e) => dealPartnerName(e, dealDef));
     const partnerWon = partnerSourced.filter((e) => dealWonStages(dealDef).includes(String(entityValue(e, dealStageField(dealDef), dealDef))));
-    this._renderPageHeader(root, "PRM analytics", "Partner programme health, tier mix and revenue contribution");
-    const grid = root.createDiv({ cls: "bob-stat-grid" });
+    this._renderPageHeader(root2, "PRM analytics", "Partner programme health, tier mix and revenue contribution");
+    const grid = root2.createDiv({ cls: "bob-stat-grid" });
     const stat = (label, value, sub, accent) => {
       const c = grid.createDiv({ cls: "bob-stat-card" });
       if (accent) c.dataset.accent = accent;
@@ -37033,8 +37865,8 @@ ${snippet}` : "- No markdown content");
       tierValueMap.set(tier, (tierValueMap.get(tier) || 0) + dealValue(d));
     });
     if (tierMap.size) {
-      root.createDiv({ cls: "bob-section-label-lg", text: "PARTNERS BY TIER" });
-      const tierCard = root.createDiv({ cls: "bob-dash-card" });
+      root2.createDiv({ cls: "bob-section-label-lg", text: "PARTNERS BY TIER" });
+      const tierCard = root2.createDiv({ cls: "bob-dash-card" });
       tierCard.style.margin = "0 36px 18px 36px";
       const tierBody = tierCard.createDiv({ cls: "bob-dash-card-body bob-mini-stat-row" });
       const tierAccent = { "Gold": "warn", "Silver": "sky", "Bronze": "rose", "Standard": "mint", "Untiered": "mint" };
@@ -37049,7 +37881,7 @@ ${snippet}` : "- No markdown content");
         sub.setText(value > 0 ? fmtValue(value, "currency") : "\u2014");
       });
     }
-    const cols = root.createDiv({ cls: "bob-dash-cols" });
+    const cols = root2.createDiv({ cls: "bob-dash-cols" });
     const left = cols.createDiv({ cls: "bob-dash-col" });
     const right = cols.createDiv({ cls: "bob-dash-col" });
     const partnerRevenue = /* @__PURE__ */ new Map();
@@ -37114,8 +37946,8 @@ ${snippet}` : "- No markdown content");
           if (atRisk(d)) bucket.risk.push(d);
         }
       });
-      root.createDiv({ cls: "bob-section-label-lg", text: "PIPELINE BY PARTNER" });
-      const ppCard = root.createDiv({ cls: "bob-dash-card" });
+      root2.createDiv({ cls: "bob-section-label-lg", text: "PIPELINE BY PARTNER" });
+      const ppCard = root2.createDiv({ cls: "bob-dash-card" });
       ppCard.style.margin = "0 36px 18px 36px";
       const ppBody = ppCard.createDiv({ cls: "bob-dash-card-body" });
       const table = ppBody.createEl("table", { cls: "bob-table" });
@@ -37148,8 +37980,8 @@ ${snippet}` : "- No markdown content");
     const registrations = listEntities(this.app, "registration");
     const certifications = listEntities(this.app, "certification");
     if (commissions.length || registrations.length || certifications.length) {
-      root.createDiv({ cls: "bob-section-label-lg", text: "PROGRAMME HEALTH" });
-      const healthGrid = root.createDiv({ cls: "bob-stat-grid" });
+      root2.createDiv({ cls: "bob-section-label-lg", text: "PROGRAMME HEALTH" });
+      const healthGrid = root2.createDiv({ cls: "bob-stat-grid" });
       const healthStat = (label, value, sub, accent) => {
         const c = healthGrid.createDiv({ cls: "bob-stat-card" });
         if (accent) c.dataset.accent = accent;
@@ -37195,7 +38027,7 @@ ${snippet}` : "- No markdown content");
             lapsed ? "rose" : "warn"
           );
           this._dashCardSection(
-            root,
+            root2,
             `REGISTRATIONS AT RISK \xB7 within ${REG_WARN_DAYS} days`,
             regExpiring.slice(0, 10).map(({ e, d }) => {
               const title = String(entityValue(e, "title", regDef) || e.basename);
@@ -37272,7 +38104,7 @@ ${snippet}` : "- No markdown content");
               }]
             };
           });
-          this._dashCardSection(root, `RENEWAL PIPELINE \xB7 certifications within ${CERT_WARN_DAYS} days`, renewalRows, "Nothing expiring.");
+          this._dashCardSection(root2, `RENEWAL PIPELINE \xB7 certifications within ${CERT_WARN_DAYS} days`, renewalRows, "Nothing expiring.");
         }
       }
     }
@@ -37296,10 +38128,10 @@ ${snippet}` : "- No markdown content");
     }
   }
   /* ── Team (configurable People categories) ─ */
-  async renderTeam(root) {
+  async renderTeam(root2) {
     const configured = Array.isArray(this.plugin.settings.teamPersonCategories) ? this.plugin.settings.teamPersonCategories : DEFAULT_SETTINGS.teamPersonCategories;
     const categories = new Set(configured.map((v) => String(v || "").toLowerCase()).filter(Boolean));
-    return this.renderEntityList(root, "contact", {
+    return this.renderEntityList(root2, "contact", {
       title: "Team",
       filter: (e) => {
         const category = String(entityValue(e, "person_category", ENTITIES.contact) || "").toLowerCase();
@@ -37309,9 +38141,9 @@ ${snippet}` : "- No markdown content");
     });
   }
   /* ── Settings (opens Obsidian settings → BOB Workspace) ─ */
-  async openSettingsTab(root) {
-    root.addClass("bob-soon");
-    const wrap = root.createDiv({ cls: "bob-soon-wrap" });
+  async openSettingsTab(root2) {
+    root2.addClass("bob-soon");
+    const wrap = root2.createDiv({ cls: "bob-soon-wrap" });
     const ic = wrap.createDiv({ cls: "bob-soon-icon" });
     try {
       obsidian19.setIcon(ic, "settings-2");
@@ -37432,7 +38264,10 @@ ${snippet}` : "- No markdown content");
   }
   async _createEntityFromPrompt(entityKey) {
     const def = ENTITIES[entityKey];
+    const offerDelegation = entityKey === "task" && this.canDelegate();
     new BobEntityCreateModal(this.app, entityKey, {
+      delegate: offerDelegation ? () => newAssignment(this.app) : void 0,
+      delegationAvailable: offerDelegation ? delegationReady(this.app, entityFolder("task")) : void 0,
       onSubmit: async (result) => {
         if (!result) return;
         try {
@@ -37458,25 +38293,25 @@ Saved to ${file.path}`, 4e3);
     }).open();
   }
   /* ── Today pane ─────────────────────────── */
-  async renderTodayPane(root) {
-    root.addClass("bob-today");
+  async renderTodayPane(root2) {
+    root2.addClass("bob-today");
     this.todayFile = await ensureDailyNote(this.app, this.plugin.settings);
     const fileContent = await this.app.vault.cachedRead(this.todayFile);
     this.todayParsed = parseSections(fileContent, this.plugin.settings);
     const info = dateInfo();
-    root.createDiv({ cls: "bob-eyebrow", text: info.weekday.toUpperCase() });
-    const hero = root.createDiv({ cls: "bob-date-hero" });
+    root2.createDiv({ cls: "bob-eyebrow", text: info.weekday.toUpperCase() });
+    const hero = root2.createDiv({ cls: "bob-date-hero" });
     hero.createSpan({ cls: "bob-day", text: String(info.day) });
     const monthCol = hero.createDiv();
     monthCol.createDiv({ cls: "bob-month", text: info.month });
     monthCol.createDiv({ cls: "bob-year", text: String(info.year) });
     const taskCount = this.todayParsed.tasks.filter((l) => / \[ \] /.test(l)).length;
-    root.createDiv({
+    root2.createDiv({
       cls: "bob-greet",
       text: taskCount === 0 ? `${greeting()}. Nothing on the books \u2014 your day is clear.` : `${greeting()}. You have ${taskCount} ${taskCount === 1 ? "thing" : "things"} to handle.`
     });
     const taskMode = this.plugin.settings.taskMode || "checkbox";
-    const taskSection = root.createDiv({ cls: "bob-section" });
+    const taskSection = root2.createDiv({ cls: "bob-section" });
     const taskLabel = taskSection.createDiv({ cls: "bob-section-label" });
     taskLabel.createSpan({ text: "TODAY" });
     if (taskMode === "checkbox" || taskMode === "hybrid") {
@@ -37573,7 +38408,7 @@ Saved to ${file.path}`, 4e3);
         }
       }
     });
-    const journalSection = root.createDiv({ cls: "bob-section" });
+    const journalSection = root2.createDiv({ cls: "bob-section" });
     journalSection.createDiv({ cls: "bob-section-label" }).setText("TODAY\u2019S ENTRY");
     const ta = journalSection.createEl("textarea", { cls: "bob-journal" });
     ta.value = this.todayParsed.journal;
@@ -37589,7 +38424,7 @@ Saved to ${file.path}`, 4e3);
     setTimeout(() => {
       ta.style.height = ta.scrollHeight + "px";
     }, 0);
-    const footer = root.createDiv();
+    const footer = root2.createDiv();
     footer.style.marginTop = "24px";
     footer.style.fontSize = "12px";
     footer.style.color = "var(--bob-ink-4)";
@@ -37630,12 +38465,12 @@ Saved to ${file.path}`, 4e3);
     await this.app.vault.modify(this.todayFile, newContent);
   }
   /* ── Planner pane ───────────────────────── */
-  async renderPlannerPane(root) {
-    root.addClass("bob-planner");
+  async renderPlannerPane(root2) {
+    root2.addClass("bob-planner");
     const settings = this.plugin.settings;
     const days = weekDates(this.plannerAnchor, settings.weekStartsOn);
     const today = startOfDay(/* @__PURE__ */ new Date());
-    const header = root.createDiv({ cls: "bob-pl-header" });
+    const header = root2.createDiv({ cls: "bob-pl-header" });
     const titleWrap = header.createDiv({ cls: "bob-pl-title-wrap" });
     titleWrap.createDiv({ cls: "bob-eyebrow", text: "WEEK OF" });
     const startStr = days[0].toLocaleDateString(displayLocale(), { month: "long", day: "numeric" });
@@ -37675,7 +38510,7 @@ Saved to ${file.path}`, 4e3);
         else if (/ \[ \] /.test(l)) totalOpen++;
       });
     });
-    const stats = root.createDiv({ cls: "bob-pl-stats" });
+    const stats = root2.createDiv({ cls: "bob-pl-stats" });
     const mkStat = (label, value) => {
       const c = stats.createDiv({ cls: "bob-pl-stat" });
       c.createDiv({ cls: "bob-pl-stat-label", text: label });
@@ -37684,7 +38519,7 @@ Saved to ${file.path}`, 4e3);
     mkStat("OPEN", totalOpen);
     mkStat("DONE", totalDone);
     mkStat("TOTAL", totalOpen + totalDone);
-    const grid = root.createDiv({ cls: "bob-pl-grid" });
+    const grid = root2.createDiv({ cls: "bob-pl-grid" });
     dayData.forEach((d) => {
       const isToday = sameDay(d.date, today);
       const col = grid.createDiv({ cls: "bob-pl-day" + (isToday ? " today" : "") });
@@ -37706,14 +38541,14 @@ Saved to ${file.path}`, 4e3);
         }
         this.app.workspace.openLinkText(d.path, "", false);
       });
-      const list = col.createDiv({ cls: "bob-pl-tasks" });
+      const list3 = col.createDiv({ cls: "bob-pl-tasks" });
       if (!d.tasks.length) {
-        list.createDiv({ cls: "bob-empty", text: d.exists ? "\u2014" : "" });
+        list3.createDiv({ cls: "bob-empty", text: d.exists ? "\u2014" : "" });
       } else {
         d.tasks.forEach((rawLine, idx) => {
           const checked = / \[(x|X)\] /.test(rawLine);
           const text = rawLine.replace(/^\s*-\s\[(x|X| )\]\s/, "");
-          const row = list.createDiv({ cls: "bob-pl-task" + (checked ? " done" : "") });
+          const row = list3.createDiv({ cls: "bob-pl-task" + (checked ? " done" : "") });
           const cb = row.createEl("input", { type: "checkbox" });
           cb.checked = checked;
           cb.addEventListener("change", () => this.togglePlannerTask(d, idx, cb.checked));
@@ -37771,12 +38606,12 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
     }
     toggle.createSpan({ cls: "bob-help-toggle-label", text: title });
     const chevron = toggle.createSpan({ cls: "bob-help-toggle-chevron", text: open ? "\u25BE" : "\u25B8" });
-    const panel = block.createDiv({ cls: "bob-help-panel" });
-    if (!open) panel.style.display = "none";
-    build(panel);
+    const panel2 = block.createDiv({ cls: "bob-help-panel" });
+    if (!open) panel2.style.display = "none";
+    build(panel2);
     toggle.addEventListener("click", () => {
-      const nowOpen = panel.style.display === "none";
-      panel.style.display = nowOpen ? "" : "none";
+      const nowOpen = panel2.style.display === "none";
+      panel2.style.display = nowOpen ? "" : "none";
       toggle.toggleClass("is-open", nowOpen);
       chevron.setText(nowOpen ? "\u25BE" : "\u25B8");
       if (nowOpen) this._openHelpPanels.add(key);
@@ -37888,9 +38723,9 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
         this._activeSettingsTab = id;
       });
       tabBtns[id] = btn;
-      const panel = containerEl.createDiv({ cls: "bob-settings-tab-panel" });
-      if (id !== this._activeSettingsTab) panel.style.display = "none";
-      tabPanels[id] = panel;
+      const panel2 = containerEl.createDiv({ cls: "bob-settings-tab-panel" });
+      if (id !== this._activeSettingsTab) panel2.style.display = "none";
+      tabPanels[id] = panel2;
     });
     const pWs = tabPanels["workspace"];
     const pReview = tabPanels["review"];
@@ -38224,7 +39059,7 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
       ];
       if (!reviewTabs.some(([id]) => id === activeTab)) this._reviewActiveTab = "overview";
       const tabBar2 = pReview.createDiv({ cls: "bob-settings-tabs bob-review-tabs" });
-      const panel = pReview.createDiv({ cls: "bob-settings-tab-panel bob-review-panel" });
+      const panel2 = pReview.createDiv({ cls: "bob-settings-tab-panel bob-review-panel" });
       const setActiveTab = (id) => {
         this._reviewActiveTab = id;
         void renderWorkspaceReview();
@@ -38388,44 +39223,44 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
         row.sourceStatus
       ]);
       if (schemaSources.errors.length) {
-        const details = panel.createEl("details", { cls: "bob-base-filter-warnings" });
+        const details = panel2.createEl("details", { cls: "bob-base-filter-warnings" });
         details.createEl("summary", { text: `${schemaSources.errors.length} schema source warning${schemaSources.errors.length === 1 ? "" : "s"}` });
-        const list = details.createEl("ul");
+        const list3 = details.createEl("ul");
         schemaSources.errors.forEach((error) => {
-          list.createEl("li").createEl("code", { text: error });
+          list3.createEl("li").createEl("code", { text: error });
         });
       }
       if (activeTab === "overview") {
-        const summary = panel.createDiv({ cls: "bob-review-summary" });
+        const summary = panel2.createDiv({ cls: "bob-review-summary" });
         counts.forEach(([label, value]) => {
           const card = summary.createDiv({ cls: "bob-review-summary-card" });
           card.createDiv({ cls: "bob-review-summary-value", text: String(value) });
           card.createDiv({ cls: "bob-review-summary-label", text: String(label) });
         });
-        const note = panel.createDiv({ cls: "bob-widget-gap" });
-        note.createDiv({ cls: "bob-widget-gap-title", text: "Review focus" });
-        note.createDiv({
+        const note2 = panel2.createDiv({ cls: "bob-widget-gap" });
+        note2.createDiv({ cls: "bob-widget-gap-title", text: "Review focus" });
+        note2.createDiv({
           cls: "setting-item-description",
           text: "Use the dedicated tabs to inspect navigation, bases, dashboards, widgets, and the reverse entity mapping. The reverse map shows which schema and base-backed entities are not yet represented in the menu tree."
         });
         const missingCount = allEntityRows.filter((row) => row.menuStatus !== "in menu" && (row.schemaPath || row.basePath)).length;
-        const missingCard = note.createDiv({ cls: "bob-review-summary-card" });
+        const missingCard = note2.createDiv({ cls: "bob-review-summary-card" });
         missingCard.createDiv({ cls: "bob-review-summary-value", text: String(missingCount) });
         missingCard.createDiv({ cls: "bob-review-summary-label", text: "Entities not in menu" });
       } else if (activeTab === "navigation") {
-        renderReviewTable(panel, "Navigation inventory", ["Label", "Surface", "Group", "Order", "Parent", "Level", "Module", "Entity", "Source", "Visibility"], navRows, "No navigation items are available.");
+        renderReviewTable(panel2, "Navigation inventory", ["Label", "Surface", "Group", "Order", "Parent", "Level", "Module", "Entity", "Source", "Visibility"], navRows, "No navigation items are available.");
       } else if (activeTab === "secondary") {
-        renderReviewTable(panel, "Secondary tabs", ["Tab", "Parent", "#", "Route", "Entity", "Icon", "Children"], secondaryRows, "No secondary tabs are configured.");
+        renderReviewTable(panel2, "Secondary tabs", ["Tab", "Parent", "#", "Route", "Entity", "Icon", "Children"], secondaryRows, "No secondary tabs are configured.");
       } else if (activeTab === "bases") {
-        renderReviewTable(panel, "Effective base mappings", ["Label", "Entity", "Base file", "View", "Source"], baseRows, "No base mappings are configured.");
+        renderReviewTable(panel2, "Effective base mappings", ["Label", "Entity", "Base file", "View", "Source"], baseRows, "No base mappings are configured.");
       } else if (activeTab === "surfaces") {
-        renderReviewTable(panel, "Configured dashboards and planner surfaces", ["Title", "Store", "Surface", "Kind", "Stats", "Cards", "Widgets", "Sources", "Context"], surfaceRows, "No dashboard or planner surfaces are configured.");
+        renderReviewTable(panel2, "Configured dashboards and planner surfaces", ["Title", "Store", "Surface", "Kind", "Stats", "Cards", "Widgets", "Sources", "Context"], surfaceRows, "No dashboard or planner surfaces are configured.");
       } else if (activeTab === "widgets") {
-        renderReviewTable(panel, "Widget inventory", ["Title", "Surface", "Section", "#", "Kind", "Source", "Entity", "Metric", "Field / Group", "Limit", "Condition / Notes"], widgetRows, "No widgets are configured.");
+        renderReviewTable(panel2, "Widget inventory", ["Title", "Surface", "Section", "#", "Kind", "Source", "Entity", "Metric", "Field / Group", "Limit", "Condition / Notes"], widgetRows, "No widgets are configured.");
       } else if (activeTab === "reverse") {
-        renderReviewTable(panel, "Reverse entity map", ["Label", "Entity", "Schema file", "Base file", "View", "Nav group/item", "Tab parent/tab", "Menu status", "Source status"], reverseRows, "No schema or base mappings are available.");
+        renderReviewTable(panel2, "Reverse entity map", ["Label", "Entity", "Schema file", "Base file", "View", "Nav group/item", "Tab parent/tab", "Menu status", "Source status"], reverseRows, "No schema or base mappings are available.");
       } else if (activeTab === "unassigned") {
-        renderReviewTable(panel, "Entities missing from the menu tree", ["Label", "Entity", "Schema file", "Base file", "View", "Source status"], unassignedRows, "No schema-backed or base-backed entities are currently missing from the menu tree.");
+        renderReviewTable(panel2, "Entities missing from the menu tree", ["Label", "Entity", "Schema file", "Base file", "View", "Source status"], unassignedRows, "No schema-backed or base-backed entities are currently missing from the menu tree.");
       }
     };
     let dashboardRenderer = null;
@@ -39087,17 +39922,17 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
       });
       const cardBody = card.createDiv({ cls: "bob-module-card-body" });
       const settingGroup = cardBody.createDiv({ cls: "setting-group" + (moduleDisabled ? " bob-settings-panel-off" : "") });
-      const panel = settingGroup.createDiv({ cls: "setting-items" });
-      panel.createDiv({
+      const panel2 = settingGroup.createDiv({ cls: "setting-items" });
+      panel2.createDiv({
         cls: "setting-item-description bob-module-card-desc",
         text: moduleLabels[moduleKey] || `${headingText} section defined in workspace.json.`
       });
       if (moduleKey === "prm") {
-        new obsidian20.Setting(panel).setName("Auto-create commission on deal won").setDesc("When a deal naming a partner reaches a won stage, record an `earned` commission under that partner. Never creates a second one for the same deal. Turning this off stops new commissions; it does not delete existing ones.").addToggle((tg) => tg.setValue(this.plugin.settings.autoCommissionOnWon !== false).onChange(async (v) => {
+        new obsidian20.Setting(panel2).setName("Auto-create commission on deal won").setDesc("When a deal naming a partner reaches a won stage, record an `earned` commission under that partner. Never creates a second one for the same deal. Turning this off stops new commissions; it does not delete existing ones.").addToggle((tg) => tg.setValue(this.plugin.settings.autoCommissionOnWon !== false).onChange(async (v) => {
           this.plugin.settings.autoCommissionOnWon = v;
           await this.plugin.saveSettings();
         }));
-        new obsidian20.Setting(panel).setName("Partner expiry reminders").setDesc(`Raise a one-time inbox reminder when a certification enters its ${CERT_WARN_DAYS}-day renewal window or an approved registration enters its ${REG_WARN_DAYS}-day window. One reminder per expiry date, so renewing to a new date raises a fresh one.`).addToggle((tg) => tg.setValue(this.plugin.settings.partnerExpiryReminders !== false).onChange(async (v) => {
+        new obsidian20.Setting(panel2).setName("Partner expiry reminders").setDesc(`Raise a one-time inbox reminder when a certification enters its ${CERT_WARN_DAYS}-day renewal window or an approved registration enters its ${REG_WARN_DAYS}-day window. One reminder per expiry date, so renewing to a new date raises a fresh one.`).addToggle((tg) => tg.setValue(this.plugin.settings.partnerExpiryReminders !== false).onChange(async (v) => {
           this.plugin.settings.partnerExpiryReminders = v;
           await this.plugin.saveSettings();
         }));
@@ -39123,7 +39958,7 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
         const hasBuiltinDash = !!builtinDashboardDefaults()[surface.id];
         if (hasCustomDash) desc.push("\u270E custom dashboard");
         else if (hasBuiltinDash) desc.push("built-in dashboard");
-        const s = new obsidian20.Setting(panel).setName(level !== "primary" ? `${surface.label} (${levelLabel})` : surface.label).setDesc(desc.join(" \xB7 "));
+        const s = new obsidian20.Setting(panel2).setName(level !== "primary" ? `${surface.label} (${levelLabel})` : surface.label).setDesc(desc.join(" \xB7 "));
         if (moduleDisabled) s.settingEl.classList.add("bob-setting-disabled");
         if (hasCustomDash || hasBuiltinDash) {
           s.addExtraButton((b) => b.setIcon("layout-panel-left").setTooltip(hasCustomDash ? "Edit custom dashboard in Surface Designer" : "Customize this dashboard in Surface Designer").onClick(() => {
@@ -39222,7 +40057,7 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
         });
       });
       if (group.id === "planner") {
-        const projectFoldersEl = panel.createDiv({ cls: "bob-project-folders" });
+        const projectFoldersEl = panel2.createDiv({ cls: "bob-project-folders" });
         projectFoldersEl.style.cssText = "padding:0 16px 12px;";
         const renderProjectFolders = () => {
           projectFoldersEl.empty();
@@ -39358,6 +40193,30 @@ var BobSettingTab = class extends obsidian20.PluginSettingTab {
       this.plugin.settings.dailyNoteFolder = v;
       this._queueSave();
     }));
+    const agents = pPlanner.createDiv({ cls: "setting-item-group" });
+    agents.createEl("h3", { text: "Agent coordination" });
+    new obsidian20.Setting(agents).setName("Show Work Queue on Home").addToggle((toggle) => toggle.setValue(this.plugin.settings.showQueueSummary !== false).onChange(async (value) => {
+      this.plugin.settings.showQueueSummary = value;
+      await this.plugin.saveSettings();
+      this.plugin.refreshOpenViews();
+    }));
+    if (obsidian20.Platform.isDesktopApp) {
+      const enabled = queueEnabled(this.app);
+      let script = queueScript(this.app);
+      new obsidian20.Setting(agents).setName("TaskNotes helper location").setDesc("Path inside this vault. Turn off local access before changing it.").addText((field) => field.setValue(script).setDisabled(enabled).onChange((value) => {
+        script = value.trim();
+      }));
+      new obsidian20.Setting(agents).setName("Allow local queue access on this device").setDesc("Runs Python from this vault on your computer. Enable only if you trust the helper, its dependencies and everyone who can change them. The scheduler runs separately.").addToggle((toggle) => toggle.setValue(enabled).onChange((value) => {
+        try {
+          setQueueEnabled(this.app, value, script);
+        } catch (error) {
+          new obsidian20.Notice(String(error));
+        }
+        this.display();
+        this.plugin.refreshOpenViews();
+      }));
+    } else agents.createEl("p", { text: "Mobile shows cached assignments. Use desktop for approvals and settings." });
+    if (queueEnabled(this.app)) void renderQueueSettings(agents.createDiv(), this.app);
     const taskModeEl = new obsidian20.Setting(plannerPanel).setName("Task mode").setDesc("How tasks are stored and displayed in the Planner.").addDropdown((d) => d.addOption("checkbox", "Checkbox only \u2014 inline checkboxes in daily notes").addOption("tasknotes", "TaskNotes only \u2014 full markdown note per task").addOption("hybrid", "Hybrid \u2014 checkboxes with Promote \u2191 to TaskNote").setValue(this.plugin.settings.taskMode || "checkbox").onChange(async (v) => {
       this.plugin.settings.taskMode = v;
       await this.plugin.saveSettings();
