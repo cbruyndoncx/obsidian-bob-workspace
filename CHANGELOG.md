@@ -4,7 +4,7 @@ All notable changes to BOB Workspace are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions match `manifest.json`
 (no `v` prefix). Min Obsidian version is 1.4.0 unless noted.
 
-## [1.5.0] — Unreleased
+## [1.5.0] — 2026-12-28
 
 ### Added
 
