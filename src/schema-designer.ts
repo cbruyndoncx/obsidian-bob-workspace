@@ -18,6 +18,7 @@ export interface SourceSchemaField {
   /** A JSON Schema type: one name, or a list such as `[number, 'null']` for a nullable field. */
   type?: string | string[];
   format?: string;
+  pattern?: string;
   label?: string;
   description?: string;
   required?: boolean;
@@ -26,6 +27,11 @@ export interface SourceSchemaField {
   bob_type?: string;
   /** Explicit item schema for array fields; absent means "any item shape". */
   items?: Record<string, JsonValue>;
+}
+
+/** Shared field authored in `source/shared/common-fields.yaml`. */
+export interface CommonSchemaField extends SourceSchemaField {
+  applies_to?: string[];
 }
 
 export interface SourceSchema {
@@ -433,6 +439,7 @@ export function sourceSchemaToJsonSchema(schema: SourceSchema) {
   (schema.fields || []).forEach((field) => {
     const property: Record<string, JsonValue> = { type: field.type || 'string' };
     if (field.format) property.format = field.format;
+    if (field.pattern) property.pattern = field.pattern;
     if (Array.isArray(field.enum) && field.enum.length) property.enum = field.enum;
     if (field.description) property.description = field.description;
     if (Object.prototype.hasOwnProperty.call(field, 'default')) property.default = field.default;
@@ -539,10 +546,57 @@ export function mergedSchemaForKey(key: string, schemas: SourceSchema[]): Source
   };
 }
 
+export async function loadCommonFields(app: App, sourceFolder: string): Promise<CommonSchemaField[]> {
+  const commonPath = `${sourceFolder.replace(/\/$/, '')}/shared/common-fields.yaml`;
+  if (!await app.vault.adapter.exists(commonPath)) return [];
+  const parsed = obsidian.parseYaml(await app.vault.adapter.read(commonPath)) as { fields?: unknown } | null;
+  const rawFields = Array.isArray(parsed?.fields) ? parsed.fields : [];
+  const fields: CommonSchemaField[] = [];
+  const seen = new Set<string>();
+  for (const entry of rawFields) {
+    if (!entry || typeof entry !== 'object') {
+      throw new Error(`${commonPath}: every entry under fields: needs a unique name:`);
+    }
+    const field = entry as CommonSchemaField;
+    const name = String(field.name || '').trim();
+    if (!name || seen.has(name)) {
+      throw new Error(`${commonPath}: every entry under fields: needs a unique name:`);
+    }
+    seen.add(name);
+    fields.push({ ...field, name });
+  }
+  return fields;
+}
+
+/**
+ * Attach shared fields from `source/shared/common-fields.yaml` that are in scope
+ * for this entity and not already defined by the entity itself (own field wins).
+ * Mirrors `attach_common_fields()` in `00-CORE/Schemas/regenerate.py`.
+ */
+export function withCommonFields(schema: SourceSchema, commonFields: CommonSchemaField[] = []): SourceSchema {
+  if (!commonFields.length) return schema;
+  const ownNames = new Set((schema.fields || []).map((f) => f.name));
+  const attached: SourceSchemaField[] = [];
+  for (const field of commonFields) {
+    if (ownNames.has(field.name)) continue;
+    if (Array.isArray(field.applies_to) && field.applies_to.length && !field.applies_to.includes(schema.entity)) {
+      continue;
+    }
+    const { applies_to: _appliesTo, ...rest } = field;
+    attached.push(rest);
+  }
+  if (!attached.length) return schema;
+  return {
+    ...schema,
+    fields: [...(schema.fields || []), ...attached],
+  };
+}
+
 export async function regenerateSchemaOutputs(app: App, settings: PartialSettings = {}, opts: { allowLossy?: boolean } = {}) {
   const allowLossy = opts.allowLossy === true;
   const loaded = await loadCanonicalSchemaSources(app, settings);
   if (loaded.errors.length) throw new Error(`Schema validation failed: ${loaded.errors.join('; ')}`);
+  const commonFields = await loadCommonFields(app, loaded.folder);
   const root = loaded.folder.replace(/\/source$/, '');
   const fileClassFolder = `${root}/fileClasses`;
   const jsonFolder = `${root}/json-schema`;
@@ -569,7 +623,7 @@ export async function regenerateSchemaOutputs(app: App, settings: PartialSetting
     byType.set(key, [...(byType.get(key) || []), schema]);
   }
   for (const [key, group] of byType) {
-    const merged = mergedSchemaForKey(key, group);
+    const merged = withCommonFields(mergedSchemaForKey(key, group), commonFields);
     const fileClassPath = `${fileClassFolder}/${key}.md`;
     const jsonSchemaPath = `${jsonFolder}/${key}.schema.json`;
     expectedFileClasses.add(fileClassPath);

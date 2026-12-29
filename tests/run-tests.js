@@ -26,6 +26,7 @@ require('./widget-source.test');
 require('./workspace-config.test');
 require('./plugin-load.test');
 require('./schema-type-key.test');
+require('./schema-common-fields.test');
 require('./schema-nullable-type.test');
 require('./display-titles.test');
 require('./display-locale.test');

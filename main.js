@@ -28370,6 +28370,7 @@ function sourceSchemaToJsonSchema(schema) {
   (schema.fields || []).forEach((field) => {
     const property = { type: field.type || "string" };
     if (field.format) property.format = field.format;
+    if (field.pattern) property.pattern = field.pattern;
     if (Array.isArray(field.enum) && field.enum.length) property.enum = field.enum;
     if (field.description) property.description = field.description;
     if (Object.prototype.hasOwnProperty.call(field, "default")) property.default = field.default;
@@ -28456,10 +28457,50 @@ function mergedSchemaForKey(key, schemas) {
     co_required: schemas.flatMap((s) => Array.isArray(s.co_required) ? s.co_required : [])
   };
 }
+async function loadCommonFields(app, sourceFolder) {
+  const commonPath = `${sourceFolder.replace(/\/$/, "")}/shared/common-fields.yaml`;
+  if (!await app.vault.adapter.exists(commonPath)) return [];
+  const parsed = obsidian12.parseYaml(await app.vault.adapter.read(commonPath));
+  const rawFields = Array.isArray(parsed?.fields) ? parsed.fields : [];
+  const fields = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const entry of rawFields) {
+    if (!entry || typeof entry !== "object") {
+      throw new Error(`${commonPath}: every entry under fields: needs a unique name:`);
+    }
+    const field = entry;
+    const name = String(field.name || "").trim();
+    if (!name || seen.has(name)) {
+      throw new Error(`${commonPath}: every entry under fields: needs a unique name:`);
+    }
+    seen.add(name);
+    fields.push({ ...field, name });
+  }
+  return fields;
+}
+function withCommonFields(schema, commonFields = []) {
+  if (!commonFields.length) return schema;
+  const ownNames = new Set((schema.fields || []).map((f) => f.name));
+  const attached = [];
+  for (const field of commonFields) {
+    if (ownNames.has(field.name)) continue;
+    if (Array.isArray(field.applies_to) && field.applies_to.length && !field.applies_to.includes(schema.entity)) {
+      continue;
+    }
+    const { applies_to: _appliesTo, ...rest } = field;
+    attached.push(rest);
+  }
+  if (!attached.length) return schema;
+  return {
+    ...schema,
+    fields: [...schema.fields || [], ...attached]
+  };
+}
 async function regenerateSchemaOutputs(app, settings = {}, opts = {}) {
   const allowLossy = opts.allowLossy === true;
   const loaded = await loadCanonicalSchemaSources(app, settings);
   if (loaded.errors.length) throw new Error(`Schema validation failed: ${loaded.errors.join("; ")}`);
+  const commonFields = await loadCommonFields(app, loaded.folder);
   const root2 = loaded.folder.replace(/\/source$/, "");
   const fileClassFolder = `${root2}/fileClasses`;
   const jsonFolder = `${root2}/json-schema`;
@@ -28480,7 +28521,7 @@ async function regenerateSchemaOutputs(app, settings = {}, opts = {}) {
     byType.set(key, [...byType.get(key) || [], schema]);
   }
   for (const [key, group] of byType) {
-    const merged = mergedSchemaForKey(key, group);
+    const merged = withCommonFields(mergedSchemaForKey(key, group), commonFields);
     const fileClassPath = `${fileClassFolder}/${key}.md`;
     const jsonSchemaPath = `${jsonFolder}/${key}.schema.json`;
     expectedFileClasses.add(fileClassPath);
