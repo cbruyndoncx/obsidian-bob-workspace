@@ -4,6 +4,13 @@ All notable changes to BOB Workspace are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); versions match `manifest.json`
 (no `v` prefix). Min Obsidian version is 1.4.0 unless noted.
 
+## [1.5.1] — 2026-12-29
+
+### Fixed
+
+- Generated JSON Schemas and Metadata Menu FileClasses now include fields from `source/shared/common-fields.yaml`. Shared fields respect `applies_to`, and entity-specific definitions take precedence.
+- Generated JSON Schemas now preserve field validation patterns.
+
 ## [1.5.0] — 2026-12-28
 
 ### Added
